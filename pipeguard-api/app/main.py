@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -8,37 +9,83 @@ from fastapi import FastAPI
 from app.config import settings
 from app.providers.base import DecisionProvider
 from app.providers.gemini_decision import GeminiDecisionProvider
+from app.providers.repair_providers import OpenAICompatibleRepairProvider, RepairProviderRegistry
+from app.routers.control_plane import router as control_plane_router
 from app.routers.events import router as events_router
+from app.services.dbt_sandbox import DbtSandboxVerifier
+from app.services.git_pr_service import GitPRService
 from app.services.manifest_lineage import ManifestLineageResolver
+from app.services.ws_manager import WSManager
 from app.services.yaml_policy_engine import YamlPolicyEngine
+
+
+def _default_repair_registry() -> RepairProviderRegistry:
+    cloud = OpenAICompatibleRepairProvider(
+        provider_id=f"openrouter:{settings.repair_model}",
+        model_name=settings.repair_model,
+        local_only_code=False,
+        base_url=settings.openrouter_base_url,
+        api_key=settings.openrouter_api_key,
+    )
+    local = OpenAICompatibleRepairProvider(
+        provider_id=f"local:{settings.local_repair_model}",
+        model_name=settings.local_repair_model,
+        local_only_code=True,
+        base_url=settings.local_repair_base_url,
+        api_key=settings.local_repair_api_key,
+    )
+    return RepairProviderRegistry(providers=[cloud, local], active_id=cloud.provider_id)
 
 
 def create_app(
     decision_provider: DecisionProvider | None = None,
+    repair_registry: RepairProviderRegistry | None = None,
+    sandbox_verifier: DbtSandboxVerifier | None = None,
+    git_pr_service: GitPRService | None = None,
     lineage_resolver: ManifestLineageResolver | None = None,
     policy_engine: YamlPolicyEngine | None = None,
+    policy_yaml_path: Path | None = None,
     ingest_key: str | None = None,
+    admin_token: str | None = None,
     autonomy_mode: str | None = None,
     confidence_threshold: float | None = None,
 ) -> FastAPI:
     application = FastAPI(title="PipeGuard AI", version="0.1.0")
 
+    yaml_path = policy_yaml_path or Path(settings.policy_yaml_path)
+    dbt_dir = Path(settings.dbt_project_dir)
+
     application.state.autonomy_mode = (autonomy_mode or settings.initial_autonomy_mode).upper()
+    application.state.autonomy_updated_at = datetime.now(timezone.utc).isoformat()
     application.state.confidence_threshold = (
         confidence_threshold if confidence_threshold is not None else settings.confidence_threshold
     )
     application.state.ingest_key = ingest_key if ingest_key is not None else settings.pipeguard_ingest_key
-    application.state.policy_engine = policy_engine or YamlPolicyEngine.from_file(Path(settings.policy_yaml_path))
+    application.state.admin_token = admin_token if admin_token is not None else settings.pipeguard_admin_token
+    application.state.policy_yaml_path = yaml_path
+    application.state.policy_engine = policy_engine or YamlPolicyEngine.from_file(yaml_path)
     application.state.lineage_resolver = lineage_resolver
     application.state.decision_provider = decision_provider or (
         GeminiDecisionProvider(api_key=settings.gemini_api_key, model=settings.decision_model)
         if settings.gemini_api_key
         else None
     )
+    application.state.repair_registry = repair_registry or _default_repair_registry()
+    application.state.sandbox_verifier = sandbox_verifier or DbtSandboxVerifier(
+        dbt_project_dir=dbt_dir,
+        sandbox_root=Path(settings.sandbox_tmp_dir),
+        max_concurrent_runs=settings.max_concurrent_sandbox_runs,
+    )
+    application.state.git_pr_service = git_pr_service or GitPRService()
+    application.state.ws_manager = WSManager()
     application.state.decisions_by_key = {}
     application.state.event_log = []
+    application.state.patches_by_id = {}
+    application.state.policy_proposals = {}
+    application.state.audit_logs = []
 
     application.include_router(events_router)
+    application.include_router(control_plane_router)
 
     @application.get("/health")
     async def health() -> dict[str, Any]:
@@ -46,7 +93,7 @@ def create_app(
             "status": "ok",
             "autonomy_mode": application.state.autonomy_mode,
             "policy_version_sha": application.state.policy_engine.version_sha,
-            "repair_provider": f"openrouter:{settings.repair_model}",
+            "repair_provider": application.state.repair_registry.active.provider_id,
         }
 
     return application
