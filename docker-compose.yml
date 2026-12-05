@@ -37,8 +37,8 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_BASE_URL: https://openrouter.ai/api/v1
-      DECISION_MODEL: gemini-decision-1
-      REPAIR_MODEL: meta/muse-spark-open
+      DECISION_MODEL: ${DECISION_MODEL:-gemini-decision-1}
+      REPAIR_MODEL: ${REPAIR_MODEL:-meta/muse-spark-open}
       LOCAL_REPAIR_BASE_URL: ${LOCAL_REPAIR_BASE_URL:-http://host.docker.internal:11434/v1}
       LOCAL_REPAIR_MODEL: ${LOCAL_REPAIR_MODEL:-muse-glimmer}
       LOCAL_REPAIR_API_KEY: ${LOCAL_REPAIR_API_KEY:-local-no-key}
