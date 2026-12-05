@@ -53,6 +53,7 @@ services:
       POLICY_YAML_PATH: /workspace/policies/pipeguard_policy.yaml
       CONFIDENCE_THRESHOLD: ${CONFIDENCE_THRESHOLD:-0.85}
       INITIAL_AUTONOMY_MODE: ${INITIAL_AUTONOMY_MODE:-COPILOT}
+      DECISION_TIMEOUT_SEC: ${DECISION_TIMEOUT_SEC:-2.0}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -111,6 +112,7 @@ services:
       PYTHONPATH: /opt/airflow/pipeguard_integrations
       PIPEGUARD_API_URL: http://pipeguard-api:8000
       PIPEGUARD_INGEST_KEY: ${PIPEGUARD_INGEST_KEY:?Set PIPEGUARD_INGEST_KEY in .env}
+      PIPEGUARD_PRE_EXECUTE_TIMEOUT_SEC: ${PIPEGUARD_PRE_EXECUTE_TIMEOUT_SEC:-2.5}
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
       AIRFLOW__WEBSERVER__SECRET_KEY: pipeguard-local-airflow-secret

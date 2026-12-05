@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     policy_yaml_path: str = "../policies/pipeguard_policy.yaml"
     confidence_threshold: float = 0.85
     initial_autonomy_mode: str = "COPILOT"
+    decision_timeout_sec: float = 0.35
 
 
 settings = Settings()

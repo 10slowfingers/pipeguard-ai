@@ -112,7 +112,11 @@ def create_app(
     application.state.policy_engine = policy_engine or YamlPolicyEngine.from_file(yaml_path)
     application.state.lineage_resolver = lineage_resolver or _autoload_lineage(dbt_dir)
     application.state.decision_provider = decision_provider or (
-        GeminiDecisionProvider(api_key=settings.gemini_api_key, model=settings.decision_model)
+        GeminiDecisionProvider(
+            api_key=settings.gemini_api_key,
+            model=settings.decision_model,
+            timeout_sec=settings.decision_timeout_sec,
+        )
         if _is_configured_key(settings.gemini_api_key)
         else HeuristicDecisionProvider()
     )

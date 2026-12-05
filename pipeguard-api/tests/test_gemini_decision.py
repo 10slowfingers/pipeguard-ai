@@ -20,15 +20,15 @@ class _StubDecisionsAPI:
         if "is_code_error" in kwargs["questions"]:
             return SimpleNamespace(
                 answers={
-                    "is_code_error": SimpleNamespace(probability=0.95, confidence=0.93),
+                    "is_code_error": SimpleNamespace(noul=0.95, confidence=0.95),
                 }
             )
         return SimpleNamespace(
             answers={
-                "breach_run_now": SimpleNamespace(probability=0.62, confidence=0.94),
-                "breach_defer": SimpleNamespace(probability=0.98, confidence=0.97),
-                "breach_downgrade": SimpleNamespace(probability=0.89, confidence=0.95),
-                "breach_scale_up": SimpleNamespace(probability=0.04, confidence=0.96),
+                "breach_run_now": SimpleNamespace(noul=0.62, confidence=0.94),
+                "breach_defer": SimpleNamespace(noul=0.98, confidence=0.97),
+                "breach_downgrade": SimpleNamespace(noul=0.89, confidence=0.95),
+                "breach_scale_up": SimpleNamespace(noul=0.04, confidence=0.96),
                 "sla_risk_score": SimpleNamespace(score=4.45, confidence=0.92),
             }
         )
@@ -99,4 +99,4 @@ async def test_gemini_failure_check_asks_only_is_code_error() -> None:
     assert list(stub_api.last_call["questions"].keys()) == ["is_code_error"]
     assert "SECRET" not in stub_api.last_call["input"]
     assert check.is_code_error is True
-    assert check.confidence == pytest.approx(0.93)
+    assert check.confidence == pytest.approx(0.95)

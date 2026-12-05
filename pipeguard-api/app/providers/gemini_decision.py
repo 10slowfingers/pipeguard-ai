@@ -53,6 +53,10 @@ FAILURE_QUESTIONS: dict[str, dict[str, Any]] = {
 }
 
 
+def _noul_prob(answer: Any) -> float:
+    return float(answer.noul if hasattr(answer, "noul") else answer.probability)
+
+
 class GeminiDecisionProvider:
     """Layer 1 DecisionProvider using google-genai Decisions API (0 output tokens, metadata only)."""
 
@@ -87,10 +91,10 @@ class GeminiDecisionProvider:
         ans = result.answers
 
         probs = {
-            "RUN_NOW": ActionProbability(float(ans["breach_run_now"].probability), float(ans["breach_run_now"].confidence)),
-            "DEFER": ActionProbability(float(ans["breach_defer"].probability), float(ans["breach_defer"].confidence)),
-            "DOWNGRADE": ActionProbability(float(ans["breach_downgrade"].probability), float(ans["breach_downgrade"].confidence)),
-            "SCALE_UP": ActionProbability(float(ans["breach_scale_up"].probability), float(ans["breach_scale_up"].confidence)),
+            "RUN_NOW": ActionProbability(_noul_prob(ans["breach_run_now"]), float(ans["breach_run_now"].confidence)),
+            "DEFER": ActionProbability(_noul_prob(ans["breach_defer"]), float(ans["breach_defer"].confidence)),
+            "DOWNGRADE": ActionProbability(_noul_prob(ans["breach_downgrade"]), float(ans["breach_downgrade"].confidence)),
+            "SCALE_UP": ActionProbability(_noul_prob(ans["breach_scale_up"]), float(ans["breach_scale_up"].confidence)),
         }
         sla_risk = round(float(ans["sla_risk_score"].score) * 2.0, 2)
         return PreFlightEvaluation(
@@ -111,13 +115,13 @@ class GeminiDecisionProvider:
                 input=safe_json,
                 questions=FAILURE_QUESTIONS,
             ),
-            timeout=self._timeout_sec,
+            timeout=max(self._timeout_sec, 5.0),
         )
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         ans = result.answers["is_code_error"]
         return FailureEvaluation(
             provider_name=self.provider_name,
-            is_code_error=float(ans.probability) >= 0.5,
+            is_code_error=_noul_prob(ans) >= 0.5,
             confidence=float(ans.confidence),
             latency_ms=latency_ms,
             output_tokens=0,
