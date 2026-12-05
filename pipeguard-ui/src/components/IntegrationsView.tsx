@@ -57,7 +57,7 @@ export function IntegrationsView({
           </div>
 
           <div role="radiogroup" aria-label="Onarım sağlayıcısı" className="grid gap-3 sm:grid-cols-2">
-            {providers.available_repair_providers.map((opt) => (
+            {(providers.available_repair_providers ?? []).map((opt) => (
               <button
                 key={opt.id}
                 type="button"

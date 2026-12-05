@@ -223,9 +223,12 @@ export function usePipeGuard() {
       ]);
 
     setState((prev) => {
-      const records = eventsRes.status === 'fulfilled' ? eventsRes.value.items : prev.records;
+      const records =
+        eventsRes.status === 'fulfilled' && Array.isArray(eventsRes.value?.items)
+          ? eventsRes.value.items
+          : prev.records;
       const patchesMap = { ...prev.patchesByDecisionId };
-      if (patchesRes.status === 'fulfilled') {
+      if (patchesRes.status === 'fulfilled' && Array.isArray(patchesRes.value?.items)) {
         for (const p of patchesRes.value.items) {
           patchesMap[p.decision_id] = p;
         }
@@ -235,22 +238,47 @@ export function usePipeGuard() {
         records,
         selectedDecisionId: prev.selectedDecisionId ?? records[0]?.decision.decision_id ?? null,
         patchesByDecisionId: patchesMap,
-        metrics: metricsRes.status === 'fulfilled' ? metricsRes.value : prev.metrics,
-        autonomyMode: autonomyRes.status === 'fulfilled' ? autonomyRes.value.mode : prev.autonomyMode,
+        metrics:
+          metricsRes.status === 'fulfilled' &&
+          typeof metricsRes.value?.saved_compute_usd === 'number'
+            ? metricsRes.value
+            : prev.metrics,
+        autonomyMode:
+          autonomyRes.status === 'fulfilled' && typeof autonomyRes.value?.mode === 'string'
+            ? autonomyRes.value.mode
+            : prev.autonomyMode,
         confidenceThreshold:
-          autonomyRes.status === 'fulfilled'
+          autonomyRes.status === 'fulfilled' &&
+          typeof autonomyRes.value?.confidence_threshold === 'number'
             ? autonomyRes.value.confidence_threshold
             : prev.confidenceThreshold,
-        providers: providersRes.status === 'fulfilled' ? providersRes.value : prev.providers,
-        policies: policiesRes.status === 'fulfilled' ? policiesRes.value.items : prev.policies,
+        providers:
+          providersRes.status === 'fulfilled' &&
+          Array.isArray(providersRes.value?.available_repair_providers)
+            ? providersRes.value
+            : prev.providers,
+        policies:
+          policiesRes.status === 'fulfilled' && Array.isArray(policiesRes.value?.items)
+            ? policiesRes.value.items
+            : prev.policies,
         policyVersionSha:
-          policiesRes.status === 'fulfilled'
+          policiesRes.status === 'fulfilled' &&
+          typeof policiesRes.value?.policy_version_sha === 'string'
             ? policiesRes.value.policy_version_sha
             : prev.policyVersionSha,
         integrations:
-          integrationsRes.status === 'fulfilled' ? integrationsRes.value.items : prev.integrations,
-        shadowReport: shadowRes.status === 'fulfilled' ? shadowRes.value : prev.shadowReport,
-        auditLogs: auditRes.status === 'fulfilled' ? auditRes.value.items : prev.auditLogs,
+          integrationsRes.status === 'fulfilled' && Array.isArray(integrationsRes.value?.items)
+            ? integrationsRes.value.items
+            : prev.integrations,
+        shadowReport:
+          shadowRes.status === 'fulfilled' &&
+          typeof shadowRes.value?.total_decisions_evaluated === 'number'
+            ? shadowRes.value
+            : prev.shadowReport,
+        auditLogs:
+          auditRes.status === 'fulfilled' && Array.isArray(auditRes.value?.items)
+            ? auditRes.value.items
+            : prev.auditLogs,
       };
     });
   }, []);
@@ -284,12 +312,11 @@ export function usePipeGuard() {
       };
 
       ws.onclose = () => {
+        if (closed) return;
         setState((prev) => ({ ...prev, wsConnected: false }));
-        if (!closed) {
-          const delay = reconnectDelayRef.current;
-          reconnectDelayRef.current = Math.min(delay * 2, 10000);
-          timer = setTimeout(connect, delay);
-        }
+        const delay = reconnectDelayRef.current;
+        reconnectDelayRef.current = Math.min(delay * 2, 10000);
+        timer = setTimeout(connect, delay);
       };
     };
 
