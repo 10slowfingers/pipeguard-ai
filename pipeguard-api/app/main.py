@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, AsyncIterator
 
 from fastapi import FastAPI
 
@@ -17,6 +18,7 @@ from app.providers.repair_providers import (
 )
 from app.routers.control_plane import router as control_plane_router
 from app.routers.events import router as events_router
+from app.services.db_store import PostgresStore
 from app.services.dbt_sandbox import DbtSandboxVerifier
 from app.services.git_pr_service import GitPRService
 from app.services.manifest_lineage import ManifestLineageResolver
@@ -67,16 +69,30 @@ def create_app(
     lineage_resolver: ManifestLineageResolver | None = None,
     policy_engine: YamlPolicyEngine | None = None,
     policy_yaml_path: Path | None = None,
+    database_url: str | None = None,
     ingest_key: str | None = None,
     admin_token: str | None = None,
     autonomy_mode: str | None = None,
     confidence_threshold: float | None = None,
 ) -> FastAPI:
-    application = FastAPI(title="PipeGuard AI", version="0.1.0")
+    db_url = settings.database_url if database_url is None else database_url
+    db_store = PostgresStore(db_url)
+
+    @asynccontextmanager
+    async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
+        if await db_store.connect():
+            await db_store.hydrate_state(app_instance.state)
+        try:
+            yield
+        finally:
+            await db_store.close()
+
+    application = FastAPI(title="PipeGuard AI", version="0.1.0", lifespan=lifespan)
 
     yaml_path = policy_yaml_path or Path(settings.policy_yaml_path)
     dbt_dir = Path(settings.dbt_project_dir)
 
+    application.state.db_store = db_store
     application.state.autonomy_mode = (autonomy_mode or settings.initial_autonomy_mode).upper()
     application.state.autonomy_updated_at = datetime.now(timezone.utc).isoformat()
     application.state.confidence_threshold = (
@@ -113,6 +129,7 @@ def create_app(
     async def health() -> dict[str, Any]:
         return {
             "status": "ok",
+            "db": "connected" if application.state.db_store.connected else "in-memory",
             "autonomy_mode": application.state.autonomy_mode,
             "policy_version_sha": application.state.policy_engine.version_sha,
             "repair_provider": application.state.repair_registry.active.provider_id,

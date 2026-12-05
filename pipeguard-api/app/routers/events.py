@@ -130,6 +130,7 @@ async def _run_repair_pipeline(state: Any, event: PipelineEvent, decision: Decis
         "_output_tokens": raw_patch.output_tokens,
     }
     state.patches_by_id[patch_id] = patch_record
+    await state.db_store.upsert_patch(patch_record)
     public_patch = {k: v for k, v in patch_record.items() if not k.startswith("_")}
     await state.ws_manager.broadcast("patch.generated", public_patch)
     await state.ws_manager.broadcast("metrics.updated", compute_metrics_summary(state))
@@ -139,8 +140,6 @@ async def _process_event(request: Request, event: PipelineEvent) -> tuple[EventD
     state = request.app.state
     idem_key = event.resolved_idempotency_key()
 
-    # ponytail: in-memory idempotency/event store (ceiling ~10k events in single process);
-    # swap for PostgreSQL repository backed by events.idempotency_key UNIQUE in DB wiring step.
     cached: EventDecisionResponse | None = state.decisions_by_key.get(idem_key)
     if cached is not None:
         return cached, True
@@ -294,6 +293,7 @@ async def _process_event(request: Request, event: PipelineEvent) -> tuple[EventD
     record = EventDecisionResponse(event=enriched, decision=decision)
     state.decisions_by_key[idem_key] = record
     state.event_log.insert(0, record)
+    await state.db_store.save_event_decision(record)
 
     await state.ws_manager.broadcast("decision.created", record.model_dump(mode="json"))
     await state.ws_manager.broadcast("metrics.updated", compute_metrics_summary(state))

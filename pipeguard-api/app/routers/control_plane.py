@@ -29,7 +29,7 @@ def _verify_admin(request: Request, authorization: str | None) -> None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid admin token")
 
 
-def record_audit(
+async def record_audit(
     state: Any,
     action_type: str,
     entity_type: str,
@@ -49,6 +49,7 @@ def record_audit(
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     state.audit_logs.insert(0, entry)
+    await state.db_store.save_audit_log(entry)
     return entry
 
 
@@ -158,7 +159,8 @@ async def update_autonomy(
         state.confidence_threshold = body.confidence_threshold
     state.autonomy_updated_at = datetime.now(timezone.utc).isoformat()
     after = {"mode": state.autonomy_mode, "confidence_threshold": state.confidence_threshold}
-    record_audit(state, "AUTONOMY_CHANGED", "system_state", "autonomy_mode", before, after)
+    await state.db_store.save_system_state("autonomy_mode", after)
+    await record_audit(state, "AUTONOMY_CHANGED", "system_state", "autonomy_mode", before, after)
 
     payload = {
         "mode": state.autonomy_mode,
@@ -265,7 +267,14 @@ async def update_providers(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     after = {"repair_provider": active.provider_id, "local_only_code": active.local_only_code}
-    record_audit(state, "PROVIDER_CHANGED", "system_state", "providers", before, after)
+    await state.db_store.save_system_state(
+        "providers",
+        {
+            "decision_provider": getattr(state.decision_provider, "provider_name", "gemini-decision-1"),
+            "repair_provider": active.provider_id,
+        },
+    )
+    await record_audit(state, "PROVIDER_CHANGED", "system_state", "providers", before, after)
 
     await state.ws_manager.broadcast("provider.changed", after)
     return {
@@ -290,7 +299,8 @@ async def approve_decision(
             before = {"execution_status": rec.decision.execution_status}
             rec.decision.execution_status = "APPROVED"
             rec.decision.directives.applied = True
-            record_audit(state, "DECISION_APPROVED", "decision", decision_id, before, {"execution_status": "APPROVED"})
+            await state.db_store.update_decision_status(rec.decision)
+            await record_audit(state, "DECISION_APPROVED", "decision", decision_id, before, {"execution_status": "APPROVED"})
             dec_dict = rec.decision.model_dump(mode="json")
             await state.ws_manager.broadcast("decision.updated", dec_dict)
             await state.ws_manager.broadcast("metrics.updated", compute_metrics_summary(state))
@@ -315,7 +325,8 @@ async def reject_decision(
             rec.decision.directives.execute_immediately = True
             rec.decision.directives.target_tier = rec.event.compute.current_tier
             rec.decision.directives.defer_seconds = 0
-            record_audit(state, "DECISION_REJECTED", "decision", decision_id, before, {"execution_status": "REJECTED"})
+            await state.db_store.update_decision_status(rec.decision)
+            await record_audit(state, "DECISION_REJECTED", "decision", decision_id, before, {"execution_status": "REJECTED"})
             dec_dict = rec.decision.model_dump(mode="json")
             await state.ws_manager.broadcast("decision.updated", dec_dict)
             await state.ws_manager.broadcast("metrics.updated", compute_metrics_summary(state))
@@ -401,7 +412,8 @@ async def open_patch_pr(
     patch["pr_branch"] = delivery.pr_branch
     patch["pr_url"] = delivery.pr_url
     patch["status"] = "PR_OPENED"
-    record_audit(state, "PATCH_PR_OPENED", "code_patch", patch_id, before, {"status": "PR_OPENED", "pr_branch": delivery.pr_branch})
+    await state.db_store.upsert_patch(patch)
+    await record_audit(state, "PATCH_PR_OPENED", "code_patch", patch_id, before, {"status": "PR_OPENED", "pr_branch": delivery.pr_branch})
 
     public = _public_patch(patch)
     await state.ws_manager.broadcast("patch.updated", public)
@@ -423,7 +435,8 @@ async def reject_patch(
         raise HTTPException(status_code=404, detail="Patch not found")
     before = {"status": patch["status"]}
     patch["status"] = "REJECTED"
-    record_audit(state, "PATCH_REJECTED", "code_patch", patch_id, before, {"status": "REJECTED"})
+    await state.db_store.upsert_patch(patch)
+    await record_audit(state, "PATCH_REJECTED", "code_patch", patch_id, before, {"status": "REJECTED"})
     public = _public_patch(patch)
     await state.ws_manager.broadcast("patch.updated", public)
     return public
@@ -497,6 +510,7 @@ async def create_policy_proposal(
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     state.policy_proposals[policy_id] = proposal
+    await state.db_store.upsert_policy(proposal)
     await state.ws_manager.broadcast("policy.proposed", proposal)
     return proposal
 
@@ -520,7 +534,8 @@ async def merge_policy_proposal(
 
     proposal["git_status"] = "MERGED"
     proposal["is_active"] = True
-    record_audit(
+    await state.db_store.upsert_policy(proposal)
+    await record_audit(
         state,
         "POLICY_MERGED",
         "sla_policy",
