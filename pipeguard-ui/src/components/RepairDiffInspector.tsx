@@ -1,0 +1,178 @@
+import { Check, Download, ExternalLink, Lock, X } from 'lucide-react';
+import type { AutonomyMode, CodeRepairPatch } from '../types/pipeguard';
+
+interface RepairDiffInspectorProps {
+  patch: CodeRepairPatch | undefined;
+  stage: 'GENERATING' | 'VERIFYING' | undefined;
+  autonomyMode: AutonomyMode;
+  onOpenPR: (patchId: string) => void;
+  onReject: (patchId: string) => void;
+}
+
+export function RepairDiffInspector({
+  patch,
+  stage,
+  autonomyMode,
+  onOpenPR,
+  onReject,
+}: RepairDiffInspectorProps) {
+  if (!patch) {
+    const step1Done = stage === 'VERIFYING';
+    return (
+      <div className="flex min-h-0 flex-1 flex-col justify-center bg-surface p-6">
+        <div className="space-y-3">
+          <p className="text-[14px] font-medium text-ink-primary">Onarım yaması hazırlanıyor</p>
+          <ol className="space-y-2 font-mono text-[12px] text-ink-secondary">
+            <li className={step1Done ? 'text-signal-positiveInk' : 'text-ink-primary'}>
+              1. Yama üretiliyor (RepairProvider)
+            </li>
+            <li className={stage === 'VERIFYING' ? 'text-ink-primary' : 'text-ink-muted'}>
+              2. İzole sandbox içinde dbt build doğrulanıyor
+            </li>
+            <li className="text-ink-muted">3. Satır ve kolon farkı kontrol ediliyor</li>
+          </ol>
+        </div>
+      </div>
+    );
+  }
+
+  const isLocal = patch.repair_provider.startsWith('local:');
+  const verified = patch.sandbox_verification.passed && patch.safety_checks.eligible_for_pr;
+  const escalated = patch.status === 'ESCALATED_TO_HUMAN' || !verified;
+  const isShadow = autonomyMode === 'SHADOW';
+  const diffLines = patch.unified_diff.split('\n');
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-surface">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="flex items-start justify-between gap-3 border-b border-line-subtle pb-4">
+          <div className="min-w-0 space-y-1">
+            <h2 className="truncate font-mono text-[14px] font-medium text-ink-primary">
+              {patch.file_path}
+            </h2>
+            <p className="text-[13px] text-ink-secondary">{patch.root_cause}</p>
+          </div>
+
+          <div
+            className={`inline-flex shrink-0 items-center gap-1.5 font-mono text-[12px] ${
+              isLocal ? 'text-signal-positiveInk' : 'text-ink-muted'
+            }`}
+          >
+            {isLocal && <Lock className="h-3.5 w-3.5" strokeWidth={1.5} />}
+            <span>{patch.repair_provider}</span>
+          </div>
+        </div>
+
+        {verified ? (
+          <div className="flex items-start gap-2.5 rounded-lg border border-signal-positive/30 bg-signal-positive/10 px-3 py-2.5">
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-signal-positiveInk" strokeWidth={1.5} />
+            <div className="space-y-0.5 font-mono text-[12px] tabular-nums">
+              <p className="font-medium text-signal-positiveInk">
+                {patch.sandbox_verification.command} geçti
+              </p>
+              <p className="text-ink-secondary">
+                {patch.sandbox_verification.dbt_models_passed} model ·{' '}
+                {patch.sandbox_verification.dbt_tests_passed} test ·{' '}
+                {Math.round(patch.sandbox_verification.execution_ms)} ms · satır farkı{' '}
+                {patch.sandbox_verification.row_count_before.toLocaleString('en-US')} →{' '}
+                {patch.sandbox_verification.row_count_after.toLocaleString('en-US')} (
+                {patch.sandbox_verification.row_diff_pct.toFixed(1)}%)
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-start gap-2.5 rounded-lg border border-signal-danger/35 bg-signal-danger/10 px-3 py-2.5">
+            <X className="mt-0.5 h-4 w-4 shrink-0 text-signal-dangerInk" strokeWidth={1.5} />
+            <div className="space-y-1 text-[12px]">
+              <p className="font-medium text-signal-dangerInk">
+                dbt build başarısız — PR açılmadı, insana devredildi
+              </p>
+              {patch.sandbox_verification.error_message && (
+                <p className="font-mono text-ink-secondary">
+                  {patch.sandbox_verification.error_message}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="overflow-x-auto rounded-lg border border-line-subtle bg-code font-mono text-[12px] leading-[19px]">
+          {diffLines.map((line, idx) => {
+            const isAdd = line.startsWith('+') && !line.startsWith('+++');
+            const isDel = line.startsWith('-') && !line.startsWith('---');
+            const isHunk = line.startsWith('@@');
+            return (
+              <div
+                key={idx}
+                className={`flex px-3 whitespace-pre ${
+                  isAdd
+                    ? 'bg-signal-positive/10 text-signal-positiveInk'
+                    : isDel
+                      ? 'bg-signal-danger/10 text-signal-dangerInk'
+                      : isHunk
+                        ? 'bg-elevated text-ink-secondary'
+                        : 'text-ink-secondary'
+                }`}
+              >
+                <span className="w-8 shrink-0 select-none pr-3 text-right tabular-nums text-ink-muted">
+                  {idx + 1}
+                </span>
+                <span>{line}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-t border-line-subtle bg-surface px-5">
+        <span className="truncate text-[12px] text-ink-muted">
+          Production&apos;a otomatik birleştirme kapalı
+          {patch.pr_branch ? ` · ${patch.pr_branch}` : ''}
+        </span>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {patch.status === 'PR_OPENED' ? (
+            patch.pr_url ? (
+              <a
+                href={patch.pr_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-default bg-elevated px-3 text-[13px] font-medium text-ink-primary transition-colors hover:border-line-focus"
+              >
+                <span>GitHub PR aç</span>
+                <ExternalLink className="h-3.5 w-3.5 text-ink-secondary" strokeWidth={1.5} />
+              </a>
+            ) : (
+              <a
+                href={`/api/v1/patches/${patch.patch_id}/download`}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-default bg-elevated px-3 text-[13px] font-medium text-ink-primary transition-colors hover:border-line-focus"
+              >
+                <Download className="h-3.5 w-3.5 text-ink-secondary" strokeWidth={1.5} />
+                <span>.patch indir</span>
+              </a>
+            )
+          ) : !escalated && !isShadow && patch.status === 'PR_READY' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onReject(patch.patch_id)}
+                className="h-8 rounded-lg border border-line-default px-3 text-[13px] text-ink-secondary transition-colors hover:border-line-focus hover:text-ink-primary"
+              >
+                Reddet
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenPR(patch.patch_id)}
+                className="h-8 rounded-lg bg-signal-positive px-3.5 text-[13px] font-medium text-canvas transition-colors hover:bg-signal-positiveInk"
+              >
+                Test edilmiş PR aç
+              </button>
+            </>
+          ) : isShadow && !escalated ? (
+            <span className="text-[12px] text-ink-muted">Gölge modda PR kapalı</span>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}

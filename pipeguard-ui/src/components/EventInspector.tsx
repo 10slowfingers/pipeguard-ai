@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react';
+import type {
+  AutonomyMode,
+  CodeRepairPatch,
+  EventDecisionRecord,
+  LineageGraph,
+} from '../types/pipeguard';
+import { CostFormulaInspector } from './CostFormulaInspector';
+import { RepairDiffInspector } from './RepairDiffInspector';
+
+interface EventInspectorProps {
+  record: EventDecisionRecord | null;
+  patch: CodeRepairPatch | undefined;
+  patchStage: 'GENERATING' | 'VERIFYING' | undefined;
+  autonomyMode: AutonomyMode;
+  confidenceThreshold: number;
+  fetchLineage: (modelName: string) => Promise<LineageGraph>;
+  onApproveDecision: (decisionId: string) => void;
+  onRejectDecision: (decisionId: string) => void;
+  onOpenPR: (patchId: string) => void;
+  onRejectPatch: (patchId: string) => void;
+}
+
+export function EventInspector({
+  record,
+  patch,
+  patchStage,
+  autonomyMode,
+  confidenceThreshold,
+  fetchLineage,
+  onApproveDecision,
+  onRejectDecision,
+  onOpenPR,
+  onRejectPatch,
+}: EventInspectorProps) {
+  const [lineage, setLineage] = useState<LineageGraph | null>(null);
+  const modelName = record?.event.dbt_model ?? null;
+
+  useEffect(() => {
+    if (!modelName) {
+      setLineage(null);
+      return;
+    }
+    let cancelled = false;
+    fetchLineage(modelName)
+      .then((g) => {
+        if (!cancelled) setLineage(g);
+      })
+      .catch(() => {
+        if (!cancelled) setLineage(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [modelName, fetchLineage]);
+
+  if (!record) {
+    return (
+      <aside className="flex w-[46%] shrink-0 items-center justify-center bg-surface p-6 text-[13px] text-ink-muted">
+        Maliyet denklemini veya test edilmiş kod farkını görmek için soldan bir karar seçin.
+      </aside>
+    );
+  }
+
+  const isRepair = record.decision.action === 'REPAIR_CODE' || Boolean(patch) || Boolean(patchStage);
+
+  return (
+    <aside className="flex min-h-0 w-[46%] shrink-0 flex-col bg-surface">
+      {isRepair ? (
+        <RepairDiffInspector
+          patch={patch}
+          stage={patchStage}
+          autonomyMode={autonomyMode}
+          onOpenPR={onOpenPR}
+          onReject={onRejectPatch}
+        />
+      ) : (
+        <CostFormulaInspector
+          record={record}
+          confidenceThreshold={confidenceThreshold}
+          lineage={lineage}
+          onApprove={onApproveDecision}
+          onReject={onRejectDecision}
+        />
+      )}
+    </aside>
+  );
+}
