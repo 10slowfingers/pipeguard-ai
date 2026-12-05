@@ -198,3 +198,58 @@ async def test_postgres_store_full_roundtrip_and_restart_hydration() -> None:
         assert any(a["id"] == audit_id for a in fresh_state.audit_logs)
     finally:
         await store.close()
+
+
+@pytest.mark.skipif(
+    not os.getenv("PIPEGUARD_TEST_DATABASE_URL"),
+    reason="Set PIPEGUARD_TEST_DATABASE_URL to run live PostgreSQL 16 integration test",
+)
+def test_fastapi_lifespan_persists_events_and_autonomy_across_restart() -> None:
+    db_url = os.environ["PIPEGUARD_TEST_DATABASE_URL"]
+    run_id = f"restart-e2e-{uuid4().hex[:8]}"
+
+    app1 = create_app(
+        policy_yaml_path=POLICY_YAML_PATH,
+        database_url=db_url,
+        ingest_key="k",
+        admin_token="t",
+    )
+    with TestClient(app1) as client1:
+        assert client1.get("/health").json()["db"] == "connected"
+        res = client1.post(
+            "/api/v1/events",
+            headers={"X-PipeGuard-Key": "k"},
+            json={
+                "timestamp": "2026-12-07T05:15:10Z",
+                "hook_phase": "pre_execute",
+                "orchestrator": "airflow",
+                "dag_id": "risk_hourly_scoring",
+                "task_id": "dbt_run_fraud_features",
+                "dbt_model": "fraud_features",
+                "run_id": run_id,
+                "event_type": "VOLUME_SPIKE",
+                "domain": "fraud",
+                "compute": {"current_tier": "md-8vcpu", "estimated_run_cost_usd": 12.0, "avg_duration_sec": 900},
+                "telemetry": {"row_count": 18_000_000, "baseline_row_count": 4_800_000, "volume_multiplier": 3.75},
+                "sla": {"deadline_minutes": 45, "business_criticality": "critical", "breach_cost_per_hour": 5000.0},
+            },
+        )
+        assert res.status_code == 201
+        client1.put(
+            "/api/v1/autonomy",
+            headers={"Authorization": "Bearer t"},
+            json={"mode": "SHADOW", "confidence_threshold": 0.9},
+        )
+
+    # Fresh FastAPI instance hydrates state from PostgreSQL 16
+    app2 = create_app(
+        policy_yaml_path=POLICY_YAML_PATH,
+        database_url=db_url,
+        ingest_key="k",
+        admin_token="t",
+    )
+    with TestClient(app2) as client2:
+        assert client2.get("/health").json()["db"] == "connected"
+        assert client2.get("/api/v1/autonomy", headers={"Authorization": "Bearer t"}).json()["mode"] == "SHADOW"
+        events = client2.get("/api/v1/events?limit=50").json()["items"]
+        assert any(item["event"]["run_id"] == run_id for item in events)
