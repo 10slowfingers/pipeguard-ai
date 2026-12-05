@@ -26,9 +26,17 @@ from app.services.ws_manager import WSManager
 from app.services.yaml_policy_engine import YamlPolicyEngine
 
 
+def _is_configured_key(value: str) -> bool:
+    cleaned = value.strip()
+    if not cleaned:
+        return False
+    lower = cleaned.lower()
+    return not lower.startswith(("your_", "change_me", "replace_me", "<"))
+
+
 def _default_repair_registry() -> RepairProviderRegistry:
     cloud: RepairProvider
-    if settings.openrouter_api_key:
+    if _is_configured_key(settings.openrouter_api_key):
         cloud = OpenAICompatibleRepairProvider(
             provider_id=f"openrouter:{settings.repair_model}",
             model_name=settings.repair_model,
@@ -105,7 +113,7 @@ def create_app(
     application.state.lineage_resolver = lineage_resolver or _autoload_lineage(dbt_dir)
     application.state.decision_provider = decision_provider or (
         GeminiDecisionProvider(api_key=settings.gemini_api_key, model=settings.decision_model)
-        if settings.gemini_api_key
+        if _is_configured_key(settings.gemini_api_key)
         else HeuristicDecisionProvider()
     )
     application.state.repair_registry = repair_registry or _default_repair_registry()

@@ -154,3 +154,14 @@ async def test_deterministic_fallback_repair_applies_schema_rename_and_diff() ->
     assert "gross_amt_usd" not in patch.patched_code
     assert "-    SUM(o.gross_amt_usd) AS total_revenue" in patch.unified_diff
     assert "+    SUM(o.gross_amount_usd) AS total_revenue" in patch.unified_diff
+
+
+def test_placeholder_api_keys_fall_back_to_offline_providers(monkeypatch: Any) -> None:
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "gemini_api_key", "your_gemini_api_key_here")
+    monkeypatch.setattr(settings, "openrouter_api_key", "your_openrouter_api_key_here")
+
+    app = create_app(policy_yaml_path=POLICY_YAML_PATH, database_url="", ingest_key="k")
+    assert isinstance(app.state.decision_provider, HeuristicDecisionProvider)
+    assert isinstance(app.state.repair_registry.active, DeterministicFallbackRepairProvider)
