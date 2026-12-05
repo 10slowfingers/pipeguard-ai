@@ -1,0 +1,26 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python / uv
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Node / pnpm
+node_modules/
+dist/
+
+# dbt & DuckDB artifacts
+dbt_project/target/
+dbt_project/logs/
+dbt_project/dbt_packages/
+dbt_project/.user.yml
+*.duckdb
+*.duckdb.wal
+
+# OS / Editor
+.DS_Store
+Thumbs.db
