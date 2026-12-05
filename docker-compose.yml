@@ -99,6 +99,43 @@ services:
     networks:
       - pipeguard-net
 
+  airflow:
+    profiles: ["airflow"]
+    image: apache/airflow:2.10.5-python3.12
+    container_name: pipeguard-airflow
+    restart: unless-stopped
+    depends_on:
+      pipeguard-api:
+        condition: service_healthy
+    environment:
+      PYTHONPATH: /opt/airflow/pipeguard_integrations
+      PIPEGUARD_API_URL: http://pipeguard-api:8000
+      PIPEGUARD_INGEST_KEY: ${PIPEGUARD_INGEST_KEY:?Set PIPEGUARD_INGEST_KEY in .env}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__WEBSERVER__SECRET_KEY: pipeguard-local-airflow-secret
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - ./integrations:/opt/airflow/pipeguard_integrations:ro
+    ports:
+      - "${AIRFLOW_PORT:-8080}:8080"
+    command:
+      - bash
+      - -c
+      - |
+        airflow db migrate &&
+        (airflow users create --username admin --password admin --firstname Pipe --lastname Guard --role Admin --email admin@pipeguard.local || true) &&
+        airflow scheduler &
+        exec airflow webserver --port 8080
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+    networks:
+      - pipeguard-net
+
 volumes:
   pgdata:
 
