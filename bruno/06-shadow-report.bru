@@ -1,0 +1,20 @@
+meta {
+  name: Shadow Mode 14-Day Report
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/shadow-report
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{adminToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.window_days: eq 14
+}

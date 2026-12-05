@@ -1,0 +1,49 @@
+meta {
+  name: Pre-Flight Event Fail-Open Contract
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/events
+  body: json
+  auth: none
+}
+
+headers {
+  X-PipeGuard-Key: {{ingestKey}}
+}
+
+body:json {
+  {
+    "event_id": "88888888-6a1e-4b22-9f0c-12a8f7c31102",
+    "timestamp": "2026-12-07T05:15:10Z",
+    "hook_phase": "pre_execute",
+    "orchestrator": "airflow",
+    "dag_id": "risk_hourly_scoring",
+    "task_id": "dbt_run_fraud_features",
+    "dbt_model": "fraud_features",
+    "run_id": "bru-contract-1",
+    "event_type": "VOLUME_SPIKE",
+    "domain": "fraud",
+    "compute": {
+      "current_tier": "md-8vcpu",
+      "estimated_run_cost_usd": 12.0,
+      "avg_duration_sec": 900
+    },
+    "telemetry": {
+      "row_count": 18000000,
+      "baseline_row_count": 4800000,
+      "volume_multiplier": 3.75
+    },
+    "sla": {
+      "deadline_minutes": 45,
+      "business_criticality": "critical"
+    }
+  }
+}
+
+assert {
+  res.status: in [200, 201]
+  res.body.decision.directives.execute_immediately: eq true
+}

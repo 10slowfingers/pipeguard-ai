@@ -1,0 +1,20 @@
+meta {
+  name: Metrics Summary
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/metrics/summary
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{adminToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.avg_decision_latency_ms: gte 0
+}

@@ -1,0 +1,27 @@
+meta {
+  name: Switch RepairProvider to Local Glimmer
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{adminToken}}
+}
+
+body:json {
+  {
+    "repair_provider": "local:muse-glimmer"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.repair_provider: eq local:muse-glimmer
+  res.body.local_only_code: eq true
+}
