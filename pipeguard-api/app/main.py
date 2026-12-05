@@ -8,8 +8,13 @@ from fastapi import FastAPI
 
 from app.config import settings
 from app.providers.base import DecisionProvider
+from app.providers.fallback import DeterministicFallbackRepairProvider, HeuristicDecisionProvider
 from app.providers.gemini_decision import GeminiDecisionProvider
-from app.providers.repair_providers import OpenAICompatibleRepairProvider, RepairProviderRegistry
+from app.providers.repair_providers import (
+    OpenAICompatibleRepairProvider,
+    RepairProvider,
+    RepairProviderRegistry,
+)
 from app.routers.control_plane import router as control_plane_router
 from app.routers.events import router as events_router
 from app.services.dbt_sandbox import DbtSandboxVerifier
@@ -20,13 +25,21 @@ from app.services.yaml_policy_engine import YamlPolicyEngine
 
 
 def _default_repair_registry() -> RepairProviderRegistry:
-    cloud = OpenAICompatibleRepairProvider(
-        provider_id=f"openrouter:{settings.repair_model}",
-        model_name=settings.repair_model,
-        local_only_code=False,
-        base_url=settings.openrouter_base_url,
-        api_key=settings.openrouter_api_key,
-    )
+    cloud: RepairProvider
+    if settings.openrouter_api_key:
+        cloud = OpenAICompatibleRepairProvider(
+            provider_id=f"openrouter:{settings.repair_model}",
+            model_name=settings.repair_model,
+            local_only_code=False,
+            base_url=settings.openrouter_base_url,
+            api_key=settings.openrouter_api_key,
+        )
+    else:
+        cloud = DeterministicFallbackRepairProvider(
+            provider_id=f"openrouter:{settings.repair_model}",
+            model_name=f"{settings.repair_model} (offline-fallback)",
+            local_only_code=False,
+        )
     local = OpenAICompatibleRepairProvider(
         provider_id=f"local:{settings.local_repair_model}",
         model_name=settings.local_repair_model,
@@ -35,6 +48,15 @@ def _default_repair_registry() -> RepairProviderRegistry:
         api_key=settings.local_repair_api_key,
     )
     return RepairProviderRegistry(providers=[cloud, local], active_id=cloud.provider_id)
+
+
+def _autoload_lineage(dbt_dir: Path) -> ManifestLineageResolver | None:
+    if not (dbt_dir / "dbt_project.yml").exists():
+        return None
+    try:
+        return ManifestLineageResolver.from_dbt_project(dbt_project_dir=dbt_dir)
+    except Exception:
+        return None
 
 
 def create_app(
@@ -64,11 +86,11 @@ def create_app(
     application.state.admin_token = admin_token if admin_token is not None else settings.pipeguard_admin_token
     application.state.policy_yaml_path = yaml_path
     application.state.policy_engine = policy_engine or YamlPolicyEngine.from_file(yaml_path)
-    application.state.lineage_resolver = lineage_resolver
+    application.state.lineage_resolver = lineage_resolver or _autoload_lineage(dbt_dir)
     application.state.decision_provider = decision_provider or (
         GeminiDecisionProvider(api_key=settings.gemini_api_key, model=settings.decision_model)
         if settings.gemini_api_key
-        else None
+        else HeuristicDecisionProvider()
     )
     application.state.repair_registry = repair_registry or _default_repair_registry()
     application.state.sandbox_verifier = sandbox_verifier or DbtSandboxVerifier(
