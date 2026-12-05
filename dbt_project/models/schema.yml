@@ -55,3 +55,27 @@ models:
       - name: channel
         data_tests:
           - not_null
+
+  # Intentionally untagged: inherits critical ($3200/hr) via manifest.json from fct_taxi_revenue
+  - name: stg_nyc_taxis
+    description: "Cleaned real NYC taxi trips staging view (6,433 public rows)."
+    columns:
+      - name: pickup_borough
+        data_tests:
+          - not_null
+
+  - name: fct_taxi_revenue
+    description: "Borough-level NYC taxi fare and revenue mart built on public seaborn taxis dataset."
+    meta:
+      pipeguard:
+        tier: critical
+        sla: "07:00"
+        breach_cost_per_hour: 3200
+        domain: mobility
+    columns:
+      - name: pickup_borough
+        data_tests:
+          - not_null
+      - name: total_revenue_usd
+        data_tests:
+          - not_null
