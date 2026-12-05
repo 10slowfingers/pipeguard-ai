@@ -1,0 +1,13 @@
+# PipeGuard AI — Git-Native Deterministic Policies (SSOT)
+# Evaluated AFTER DecisionProvider and cost formula. Model proposes, YAML overrides.
+version: 1
+policies:
+  - id: no_weekend_scale_up_non_finance
+    description: "Hafta sonları finans tabloları hariç sunucu büyütme"
+    when:
+      days_of_week: ["SATURDAY", "SUNDAY"]
+      exclude_domains: ["finance"]
+      proposed_action: "SCALE_UP"
+    then:
+      override_action: "DEFER"
+      reason: "Hafta sonu finans dışı SCALE_UP kuralı nedeniyle ertelendi"

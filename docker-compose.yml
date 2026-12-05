@@ -1,0 +1,107 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: pipeguard-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pipeguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pipeguard_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-pipeguard}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pipeguard} -d ${POSTGRES_DB:-pipeguard}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - pipeguard-net
+
+  pipeguard-api:
+    build:
+      context: ./pipeguard-api
+      dockerfile: Dockerfile
+    container_name: pipeguard-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./dbt_project:/workspace/dbt_project:ro
+      - ./policies:/workspace/policies
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-pipeguard}:${POSTGRES_PASSWORD:-pipeguard_secret}@db:5432/${POSTGRES_DB:-pipeguard}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_BASE_URL: https://openrouter.ai/api/v1
+      DECISION_MODEL: gemini-decision-1
+      REPAIR_MODEL: meta/muse-spark-open
+      LOCAL_REPAIR_BASE_URL: ${LOCAL_REPAIR_BASE_URL:-http://host.docker.internal:11434/v1}
+      LOCAL_REPAIR_MODEL: ${LOCAL_REPAIR_MODEL:-muse-glimmer}
+      LOCAL_REPAIR_API_KEY: ${LOCAL_REPAIR_API_KEY:-local-no-key}
+      PIPEGUARD_INGEST_KEY: ${PIPEGUARD_INGEST_KEY:?Set PIPEGUARD_INGEST_KEY in .env}
+      PIPEGUARD_ADMIN_TOKEN: ${PIPEGUARD_ADMIN_TOKEN:?Set PIPEGUARD_ADMIN_TOKEN in .env}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPO: ${GITHUB_REPO:-}
+      DBT_PROJECT_DIR: /workspace/dbt_project
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+      SANDBOX_TMP_DIR: /tmp/pipeguard-sandbox
+      MAX_CONCURRENT_SANDBOX_RUNS: ${MAX_CONCURRENT_SANDBOX_RUNS:-2}
+      POLICY_YAML_PATH: /workspace/policies/pipeguard_policy.yaml
+      CONFIDENCE_THRESHOLD: ${CONFIDENCE_THRESHOLD:-0.85}
+      INITIAL_AUTONOMY_MODE: ${INITIAL_AUTONOMY_MODE:-COPILOT}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pipeguard-net
+
+  dag-simulator:
+    profiles: ["demo"]
+    build:
+      context: ./dag-simulator
+      dockerfile: Dockerfile
+    container_name: pipeguard-simulator
+    restart: unless-stopped
+    depends_on:
+      pipeguard-api:
+        condition: service_healthy
+    environment:
+      PIPEGUARD_API_URL: http://pipeguard-api:8000/api/v1/events
+      PIPEGUARD_INGEST_KEY: ${PIPEGUARD_INGEST_KEY:?Set PIPEGUARD_INGEST_KEY in .env}
+      SIMULATOR_INTERVAL_SEC: ${SIMULATOR_INTERVAL_SEC:-3.5}
+      REPAIR_EVENT_RATIO: ${REPAIR_EVENT_RATIO:-0.05}
+    networks:
+      - pipeguard-net
+
+  pipeguard-ui:
+    build:
+      context: ./pipeguard-ui
+      dockerfile: Dockerfile
+    container_name: pipeguard-ui
+    restart: unless-stopped
+    depends_on:
+      pipeguard-api:
+        condition: service_healthy
+    environment:
+      PIPEGUARD_ADMIN_TOKEN: ${PIPEGUARD_ADMIN_TOKEN:?Set PIPEGUARD_ADMIN_TOKEN in .env}
+    ports:
+      - "${UI_PORT:-3000}:80"
+    networks:
+      - pipeguard-net
+
+volumes:
+  pgdata:
+
+networks:
+  pipeguard-net:
+    driver: bridge
