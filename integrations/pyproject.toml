@@ -1,0 +1,17 @@
+[project]
+name = "pipeguard-airflow"
+version = "0.1.0"
+description = "Fail-open pre_execute (<450ms) and on_failure Airflow hooks for PipeGuard AI"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx>=0.28.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
