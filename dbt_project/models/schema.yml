@@ -79,3 +79,26 @@ models:
       - name: total_revenue_usd
         data_tests:
           - not_null
+
+  - name: stg_diamonds
+    description: "Cleaned real diamond pricing staging view (53,940 public rows)."
+    columns:
+      - name: cut
+        data_tests:
+          - not_null
+
+  - name: fct_diamond_valuation
+    description: "Cut x clarity diamond valuation rollup (deferrable retail analytics mart)."
+    meta:
+      pipeguard:
+        tier: deferrable
+        window: "01:00-06:00"
+        breach_cost_per_hour: 0
+        domain: retail_pricing
+    columns:
+      - name: cut
+        data_tests:
+          - not_null
+      - name: total_valuation_usd
+        data_tests:
+          - not_null
