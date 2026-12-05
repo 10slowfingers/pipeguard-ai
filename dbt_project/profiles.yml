@@ -1,0 +1,7 @@
+pipeguard_duckdb:
+  target: sandbox
+  outputs:
+    sandbox:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '/tmp/pipeguard-sandbox/pipeguard.duckdb') }}"
+      threads: 2

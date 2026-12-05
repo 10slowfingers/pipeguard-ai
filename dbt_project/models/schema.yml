@@ -1,0 +1,57 @@
+version: 2
+
+models:
+  # Intentionally untagged: inherits critical ($5000/hr) via manifest.json from fraud_features
+  - name: stg_orders
+    description: "Cleaned orders staging view (untagged to prove downstream lineage inheritance)."
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - unique
+
+  - name: fraud_features
+    description: "Real-time fraud scoring feature mart."
+    meta:
+      pipeguard:
+        tier: critical
+        sla: "06:00"
+        breach_cost_per_hour: 5000
+        domain: fraud
+    columns:
+      - name: customer_id
+        data_tests:
+          - not_null
+          - unique
+      - name: total_spend_usd
+        data_tests:
+          - not_null
+
+  - name: fct_revenue
+    description: "Daily finance revenue mart (primary schema-drift repair target)."
+    meta:
+      pipeguard:
+        tier: critical
+        sla: "07:00"
+        breach_cost_per_hour: 2500
+        domain: finance
+    columns:
+      - name: order_date
+        data_tests:
+          - not_null
+      - name: total_revenue
+        data_tests:
+          - not_null
+
+  - name: marketing_weekly
+    description: "Weekly marketing attribution rollup (deferrable to off-peak window)."
+    meta:
+      pipeguard:
+        tier: deferrable
+        window: "02:00-07:00"
+        breach_cost_per_hour: 0
+        domain: marketing
+    columns:
+      - name: channel
+        data_tests:
+          - not_null
