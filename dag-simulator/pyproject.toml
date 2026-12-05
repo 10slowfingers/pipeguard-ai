@@ -1,0 +1,9 @@
+[project]
+name = "dag-simulator"
+version = "0.1.0"
+description = "Optional demo profile event generator for PipeGuard AI"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx>=0.28.0",
+    "pydantic>=2.10.0",
+]
