@@ -127,3 +127,27 @@ models:
       - name: monthly_recurring_revenue_usd
         data_tests:
           - not_null
+
+  # Intentionally untagged: inherits critical ($6500/hr, finance) from fct_claims_payout
+  - name: stg_health_claims
+    description: "Cleaned US healthcare insurance claims staging view (1,338 public rows)."
+    columns:
+      - name: region
+        data_tests:
+          - not_null
+
+  - name: fct_claims_payout
+    description: "Regional medical claims payout mart (finance domain — weekend scale-up exempt)."
+    meta:
+      pipeguard:
+        tier: critical
+        sla: "05:30"
+        breach_cost_per_hour: 6500
+        domain: finance
+    columns:
+      - name: region
+        data_tests:
+          - not_null
+      - name: total_payout_usd
+        data_tests:
+          - not_null
