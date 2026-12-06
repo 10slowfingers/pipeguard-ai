@@ -13,6 +13,19 @@ PipeGuard evaluates every task before compute starts (`pre_execute`, fail-open `
 5. **Pluggable Local Privacy:** Switch `RepairProvider` at runtime between OpenRouter (`meta/muse-spark-open`) and local **Muse Glimmer (Apache 2.0)** so source code never leaves your machine.
 6. **Fail-Open Scheduler Safety:** If PipeGuard or PostgreSQL is unreachable, Airflow proceeds immediately with `RUN_NOW`.
 
+## Model Usage
+
+PipeGuard AI uses a strict **two-layer pluggable AI architecture** that separates lightweight probability estimation from code repair and policy compilation — ensuring source code is never leaked to Layer 1 and can remain 100% local via Meta's Apache 2.0 **Muse Glimmer**.
+
+| Layer | Model / Provider | Role | Data Sent | Privacy & Output Guarantees |
+| :--- | :--- | :--- | :--- | :--- |
+| **Layer 2 — Core Code Repair & Policy Compiler (Local Privacy)** | **Meta Muse Glimmer (30B, Apache 2.0)** (`local:muse-glimmer` via OpenAI-compatible local endpoint — Ollama / vLLM / LM Studio) | Generates dbt SQL / Python patches on `on_failure` and compiles plain-language FinOps rules into `pipeguard_policy.yaml` PRs. | `traceback`, failing model SQL/Python, `schema_diff` (or NL rule text) | **100% local execution** — source code never leaves the host VPC. Hot-swappable at runtime via `PUT /api/v1/providers` or the **Integrations & Models** UI. |
+| **Layer 2 — Core Code Repair & Policy Compiler (Cloud)** | **Meta Muse Ember / Muse Spark Open** (`openrouter:meta/muse-ember` / `openrouter:meta/muse-spark-open` via OpenRouter) | Same Layer 2 repair & YAML policy compilation over OpenRouter for teams without local GPU hardware. | `traceback`, failing model SQL/Python, `schema_diff` (or NL rule text) | Structured JSON output (`root_cause`, `summary`, `unified_diff`, `patched_code`). Every patch is verified in an isolated `dbt build --select <model>+` sandbox before PR eligibility. |
+| **Layer 1 — Pre-Flight Risk Scorer** | **Google `gemini-decision-1`** (Decisions API via `google-genai` v1beta) | Estimates calibrated SLA breach probabilities (`NoulAnswer.noul`) for `RUN_NOW`, `DEFER`, `DOWNGRADE`, `SCALE_UP`, plus `sla_risk_score` and `is_code_error`. | **Metadata ONLY** (row counts, tier, duration, SLA, lineage). `source_code` and `traceback` are stripped by `sanitize_metadata_for_decision()`. | **`0` output tokens** (single forward pass, no text generation). Fails open to `RUN_NOW` on timeout/error. |
+| **Offline Demo Fallback** | `HeuristicDecisionProvider` & `DeterministicFallbackRepairProvider` | Activates automatically only when API keys are empty, allowing offline evaluation of the full pipeline and real `dbt build` sandbox. | Same strict metadata / schema-diff boundaries | Transparently labeled as `heuristic-fallback` / `(offline-fallback)` in API and UI. |
+
+**Deterministic Authority Rule:** AI models only estimate probabilities and propose patches/rules. Final execution decisions are always governed by deterministic code: the single expected-cost equation (`cost_formula.py`), Git-native `policies/pipeguard_policy.yaml` (SSOT), the mandatory `0.85` confidence wall (`policy_gate.py`), and real `dbt build` + DuckDB row-diff verification (`dbt_sandbox.py`). PipeGuard never auto-merges into production.
+
 ## Quickstart (Linux & Windows 11)
 
 ```bash
@@ -53,11 +66,12 @@ Set `PIPEGUARD_API_URL` and `PIPEGUARD_INGEST_KEY` in Airflow worker environment
 | `pipeguard-ui/` | React + TypeScript + Tailwind Control Tower SPA (`pnpm`) |
 | `integrations/` | `pipeguard-airflow` fail-open scheduler hook package (`uv`) |
 | `dag-simulator/` | Optional `--profile demo` 6-scene event generator (`uv`) |
-| `dbt_project/` | Real `dbt-duckdb` project (`stg_orders`, `fraud_features`, `fct_revenue`, `marketing_weekly`) |
+| `airflow/dags/` | Live Apache Airflow 2.10 DAGs (`pipeguard_live_demo`, `nyc_taxi_live_pipeline`, `diamonds_pricing_pipeline`) |
+| `dbt_project/` | Real `dbt-duckdb` project (`stg_orders`, `fraud_features`, `fct_revenue`, `marketing_weekly`, `nyc_taxis`, `diamonds`) |
 | `policies/` | Active `pipeguard_policy.yaml` deterministic rules (SSOT) |
 | `db/` | PostgreSQL 16 schema (`init.sql`) |
 | `bruno/` | Local API contract test suite (`bru`) |
-| `docs/` | Architecture (`docs/architecture.md`) and UI design spec (`docs/design.md`) |
+| `docs/` | Technical brief (`docs/tech-brief.md`), architecture (`docs/architecture.md`), and UI design spec (`docs/design.md`) |
 
 ## Verification & Tests
 
