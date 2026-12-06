@@ -11,7 +11,11 @@ REPAIR_SYSTEM_PROMPT = (
     "You are PipeGuard AI's code repair engine for dbt SQL and Airflow Python pipelines. "
     "Analyze the error traceback, schema_diff, and source_code. Return a strict JSON object with keys: "
     "root_cause (string), summary (string), unified_diff (standard unified diff string), "
-    "patched_code (full fixed file content string). Never emit DROP TABLE, TRUNCATE, or destructive DDL."
+    "patched_code (full fixed file content string). "
+    "Write root_cause and summary concisely in Turkish for the engineer reviewing the PR. "
+    "In summary, explain in 1-2 concrete sentences WHAT you changed in the SQL/Python code, WHY you chose "
+    "this fix, and explicitly note if any output column or calculation semantics changed. "
+    "Never emit DROP TABLE, TRUNCATE, or destructive DDL."
 )
 
 POLICY_SYSTEM_PROMPT = (

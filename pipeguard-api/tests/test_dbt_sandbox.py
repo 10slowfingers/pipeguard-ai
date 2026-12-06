@@ -147,3 +147,33 @@ async def test_python_patch_verifies_ast_syntax_in_isolated_subprocess(tmp_path:
     assert bad.safety_checks.syntax_valid is False
     assert bad.safety_checks.eligible_for_pr is False
     assert bad.verification.passed is False
+
+
+async def test_dropped_output_column_emits_schema_warning(tmp_path: Path) -> None:
+    verifier = DbtSandboxVerifier(
+        dbt_project_dir=DBT_PROJECT_DIR,
+        sandbox_root=tmp_path,
+        max_concurrent_runs=2,
+    )
+
+    # Drops region_id while keeping order_date & total_revenue (dbt tests still pass)
+    dropped_col_sql = (
+        "SELECT\n"
+        "    o.order_date,\n"
+        "    SUM(o.gross_amount_usd) AS total_revenue\n"
+        "FROM {{ ref('stg_orders') }} o\n"
+        "WHERE o.status = 'COMPLETED'\n"
+        "GROUP BY 1\n"
+    )
+
+    outcome = await verifier.verify(
+        patch_id="patch-drop-col-05",
+        file_path="models/marts/fct_revenue.sql",
+        language="sql",
+        patched_code=dropped_col_sql,
+        dbt_model="fct_revenue",
+    )
+
+    assert outcome.verification.passed is True
+    assert outcome.verification.output_columns == ["order_date", "total_revenue"]
+    assert any("region_id" in w for w in outcome.safety_checks.warnings)

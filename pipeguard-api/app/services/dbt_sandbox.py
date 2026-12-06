@@ -243,9 +243,12 @@ class DbtSandboxVerifier:
                 baseline_db = work_dir / "baseline.duckdb"
                 patched_db = work_dir / "patched.duckdb"
 
-                # 1. Baseline build to measure pre-patch row count (best effort if repo baseline compiles)
+                # 1. Baseline build to measure pre-patch row count & output schema
                 base_rc, _, _ = await self._run_dbt_build(project_copy, baseline_db, f"+{model}")
-                row_before = _read_duckdb_table_stats(baseline_db, model)[0] if base_rc == 0 else 0
+                if base_rc == 0:
+                    row_before, baseline_cols = _read_duckdb_table_stats(baseline_db, model)
+                else:
+                    row_before, baseline_cols = 0, []
 
                 # 2. Apply patch strictly inside disposable sandbox copy
                 target_file = _safe_target_path(project_copy, file_path)
@@ -268,6 +271,12 @@ class DbtSandboxVerifier:
                     row_diff_pct = 0.0
 
                 passed = rc == 0 and not failures
+                if passed and baseline_cols and output_cols:
+                    dropped_cols = [c for c in baseline_cols if c not in output_cols]
+                    if dropped_cols:
+                        warnings.append(
+                            f"Çıktı kolonu eksildi ({', '.join(dropped_cols)}) — downstream etkiyi doğrulayın"
+                        )
                 error_msg = "; ".join(failures) if failures else (stderr.strip() if rc != 0 else None)
                 summary = (
                     f"Completed successfully: {models_ok} models, {tests_ok} tests passed, 0 errors. "
