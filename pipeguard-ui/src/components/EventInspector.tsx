@@ -71,6 +71,8 @@ export function EventInspector({
           patch={patch}
           stage={patchStage}
           autonomyMode={autonomyMode}
+          lineage={lineage}
+          activeModel={modelName}
           onOpenPR={onOpenPR}
           onReject={onRejectPatch}
         />

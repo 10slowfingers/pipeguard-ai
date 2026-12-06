@@ -1,10 +1,13 @@
-import { Check, Download, ExternalLink, Lock, X } from 'lucide-react';
-import type { AutonomyMode, CodeRepairPatch } from '../types/pipeguard';
+import { AlertTriangle, Check, Download, ExternalLink, Lock, X } from 'lucide-react';
+import type { AutonomyMode, CodeRepairPatch, LineageGraph } from '../types/pipeguard';
+import { LineageBreadcrumb } from './LineageBreadcrumb';
 
 interface RepairDiffInspectorProps {
   patch: CodeRepairPatch | undefined;
   stage: 'GENERATING' | 'VERIFYING' | undefined;
   autonomyMode: AutonomyMode;
+  lineage?: LineageGraph | null;
+  activeModel?: string | null;
   onOpenPR: (patchId: string) => void;
   onReject: (patchId: string) => void;
 }
@@ -13,6 +16,8 @@ export function RepairDiffInspector({
   patch,
   stage,
   autonomyMode,
+  lineage = null,
+  activeModel = null,
   onOpenPR,
   onReject,
 }: RepairDiffInspectorProps) {
@@ -122,6 +127,52 @@ export function RepairDiffInspector({
             );
           })}
         </div>
+
+        <section className="space-y-2 border-t border-line-subtle pt-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="text-[12px] font-medium text-ink-muted">Değişiklik gerekçesi</h3>
+            <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+              {patch.repair_provider} · {Math.round(patch.generation_latency_ms).toLocaleString('en-US')} ms
+            </span>
+          </div>
+          <p className="rounded-lg border border-line-subtle bg-code px-3.5 py-3 text-[13px] leading-[1.55] text-ink-primary">
+            {patch.summary}
+          </p>
+        </section>
+
+        {patch.safety_checks.warnings.length > 0 && (
+          <div className="flex items-start gap-2.5 rounded-lg border border-signal-attention/35 bg-signal-attention/10 px-3 py-2.5">
+            <AlertTriangle
+              className="mt-0.5 h-4 w-4 shrink-0 text-signal-attentionInk"
+              strokeWidth={1.5}
+            />
+            <ul className="space-y-1 text-[12px] text-signal-attentionInk">
+              {patch.safety_checks.warnings.map((warning, idx) => (
+                <li key={idx}>{warning}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {patch.sandbox_verification.output_columns.length > 0 && (
+          <section className="space-y-2">
+            <h3 className="text-[12px] font-medium text-ink-muted">Çıktı kolonları</h3>
+            <div className="flex flex-wrap gap-1.5">
+              {patch.sandbox_verification.output_columns.map((col) => (
+                <span
+                  key={col}
+                  className="rounded border border-line-subtle bg-code px-2 py-0.5 font-mono text-[12px] text-ink-secondary"
+                >
+                  {col}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {lineage && lineage.nodes.length > 0 && (
+          <LineageBreadcrumb lineage={lineage} activeModel={activeModel} />
+        )}
       </div>
 
       <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-t border-line-subtle bg-surface px-5">

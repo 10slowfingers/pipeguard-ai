@@ -188,10 +188,39 @@ describe('RepairDiffInspector', () => {
 
     expect(screen.getByText(/dbt build --select fct_revenue\+/)).toBeInTheDocument();
     expect(screen.getByText(/3 model · 4 test/)).toBeInTheDocument();
+    expect(screen.getByText('Değişiklik gerekçesi')).toBeInTheDocument();
+    expect(screen.getByText('Fix gross_amount_usd reference')).toBeInTheDocument();
+    expect(screen.getByText('order_date')).toBeInTheDocument();
+    expect(screen.getByText('total_revenue')).toBeInTheDocument();
     expect(screen.getByText(/otomatik birleştirme kapalı/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Test edilmiş PR aç' }));
     expect(onOpenPR).toHaveBeenCalledWith('patch-ok');
+  });
+
+  it('renders schema warnings and downstream lineage inside the repair inspector', () => {
+    const warnedPatch: CodeRepairPatch = {
+      ...passingPatch,
+      safety_checks: {
+        ...passingPatch.safety_checks,
+        warnings: ['Çıktı kolonu eksildi (avg_margin_pct) — downstream etkiyi doğrulayın'],
+      },
+    };
+
+    render(
+      <RepairDiffInspector
+        patch={warnedPatch}
+        stage={undefined}
+        autonomyMode="COPILOT"
+        lineage={lineage}
+        activeModel="fraud_features"
+        onOpenPR={vi.fn()}
+        onReject={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/Çıktı kolonu eksildi \(avg_margin_pct\)/)).toBeInTheDocument();
+    expect(screen.getByText('stg_orders')).toBeInTheDocument();
   });
 
   it('locks PR creation when dbt build fails (ESCALATED_TO_HUMAN)', () => {
