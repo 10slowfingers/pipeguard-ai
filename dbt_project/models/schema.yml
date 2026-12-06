@@ -102,3 +102,28 @@ models:
       - name: total_valuation_usd
         data_tests:
           - not_null
+
+  # Intentionally untagged: inherits critical ($4200/hr) via manifest.json from fct_churn_risk
+  - name: stg_telco_churn
+    description: "Cleaned IBM Telco Customer Churn staging view (7,043 public rows)."
+    columns:
+      - name: customer_id
+        data_tests:
+          - not_null
+          - unique
+
+  - name: fct_churn_risk
+    description: "Contract x payment method telecom churn & MRR risk mart."
+    meta:
+      pipeguard:
+        tier: critical
+        sla: "06:30"
+        breach_cost_per_hour: 4200
+        domain: retention
+    columns:
+      - name: contract_type
+        data_tests:
+          - not_null
+      - name: monthly_recurring_revenue_usd
+        data_tests:
+          - not_null
