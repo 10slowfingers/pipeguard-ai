@@ -151,3 +151,77 @@ models:
       - name: total_payout_usd
         data_tests:
           - not_null
+
+  # --- Parquet Source (hr_employees.parquet, 1,000 rows) ---
+  # Untagged staging: inherits critical ($5,500/hr, finance) from fct_payroll_by_country
+  - name: stg_hr_employees
+    description: "Cleaned employee payroll records loaded directly from Apache Parquet."
+    columns:
+      - name: employee_id
+        data_tests:
+          - not_null
+
+  - name: fct_payroll_by_country
+    description: "Country-level payroll rollup built on Parquet source."
+    meta:
+      pipeguard:
+        tier: critical
+        sla: "06:00"
+        breach_cost_per_hour: 5500
+        domain: finance
+    columns:
+      - name: country
+        data_tests:
+          - not_null
+      - name: total_payroll_usd
+        data_tests:
+          - not_null
+
+  # --- JSON Source (box_office_movies.json, 3,201 rows) ---
+  # Untagged staging: inherits high ($1,800/hr, media) from fct_box_office_roi
+  - name: stg_box_office_movies
+    description: "Cleaned movie box-office records loaded directly from JSON."
+    columns:
+      - name: genre
+        data_tests:
+          - not_null
+
+  - name: fct_box_office_roi
+    description: "Genre-level box office revenue and IMDB rollup built on JSON source."
+    meta:
+      pipeguard:
+        tier: high
+        sla: "08:00"
+        breach_cost_per_hour: 1800
+        domain: media
+    columns:
+      - name: genre
+        data_tests:
+          - not_null
+      - name: total_worldwide_gross_usd
+        data_tests:
+          - not_null
+
+  # --- TSV Source (pos_orders.tsv, 4,622 rows) ---
+  - name: stg_pos_orders
+    description: "Cleaned restaurant POS order lines loaded directly from TSV."
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+
+  - name: fct_pos_menu_sales
+    description: "Menu item sales rollup built on TSV source (deferrable retail analytics)."
+    meta:
+      pipeguard:
+        tier: deferrable
+        window: "02:00-06:00"
+        breach_cost_per_hour: 0
+        domain: retail_pos
+    columns:
+      - name: item_name
+        data_tests:
+          - not_null
+      - name: total_sales_usd
+        data_tests:
+          - not_null
