@@ -100,3 +100,13 @@ docker compose --profile demo up -d
 ```
 
 For full API contracts, DDL schema, and UI design tokens, see [architecture.md](architecture.md) and [design.md](design.md).
+
+---
+
+## 6. Planned v3.0 Evolution — Neo4j Relate Connected Context (`relate.devpost.com`)
+
+To evolve PipeGuard AI into a **graph-native, memory-aware data reliability agent** powered by **Neo4j Relate (`relate-db`)**, v3.0 adds an embedded, in-process Rust Cypher graph store (`./relate_store/`):
+
+* **Sub-millisecond In-Process Blast Radius (`pre_execute`):** Multi-hop Cypher lineage (`[:FEEDS*1..6]`) runs in `~0.6 ms` inside FastAPI with zero network hop — preserving the `< 450 ms` scheduler budget while exposing cumulative downstream SLA risk.
+* **Episodic Self-Healing Graph Memory (`on_failure`):** Operator approvals and rejections (with free-text reasons) are written as `(:Feedback)-[:REVIEWED]->(:Patch)-[:MODIFIES]->(:Model)` edges. Subsequent repair calls query Relate first so the AI learns from past human rejections (e.g., never dropping a column required by downstream dashboards) instead of repeating mistakes.
+* **Interactive Graph Explorer (`RelateGraphView`):** Adds a quiet 4th tab (`Bağlı Graf`) to inspect live Relate nodes/edges, run Cypher/NL impact queries, and audit connected memory provenance.

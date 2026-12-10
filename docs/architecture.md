@@ -1396,3 +1396,45 @@ networks:
 | `INITIAL_AUTONOMY_MODE` | Hayır | `COPILOT` | `pipeguard-api` | İlk kurulum otonomi modu (`SHADOW` \| `COPILOT` \| `AUTOPILOT`). |
 | `SIMULATOR_INTERVAL_SEC` | Hayır | `3.5` | `dag-simulator` | `--profile demo` çalışırken olay üretim aralığı (saniye). |
 | `REPAIR_EVENT_RATIO` | Hayır | `0.05` | `dag-simulator` | Demo trafiğindeki kod hatası olay oranı (~%5). |
+| `RELATE_STORE_PATH` | Hayır | `/workspace/relate_store` | `pipeguard-api` | Gömülü Neo4j **Relate** (`relate-db`) kalıcı graf dizini (WAL destekli). |
+
+---
+
+## 6. Sürüm 3.0 Eki — Neo4j Relate Gömülü Graf ve Bağlı Bağlam Mimarisi (`Context, Connected`)
+
+PipeGuard AI v3.0, **Neo4j Relate** (`relate-db`, Python içi gömülü Rust Cypher graf motoru) entegrasyonu ile düz olay işleyiciden **graf hafızalı (graph-native) otonom ajan kontrol düzlemine** yükseltilir.
+
+### 6.1 Neden Harici Graf Sunucusu Değil, Gömülü `Relate`?
+* `pre_execute` kancası `< 450 ms` uçtan uca bütçeyle çalışır. Harici bir graf sunucusuna ağ isteği atmak yerine **`relate-db` doğrudan `pipeguard-api` Python süreci içinde (in-process)** çalışır ve çok adımlı Cypher sorgularını **`~0.6–1.5 ms`** içinde tamamlar.
+* Tek bir kalıcı dizinde (`./relate_store/`) WAL güvenliğiyle saklanır; ek konteyner gerektirmez ve hem geliştiriciler hem jüri tarafından doğrudan Cypher ile incelenebilir.
+* `relate-db` PEP-249 DB-API 2.0 uyumludur (`threadsafety=1`, `paramstyle="named"`). FastAPI eşzamanlı isteklerinde tek bağlantı `threading.Lock` ile korunur (`app/services/relate_graph.py`).
+
+### 6.2 Relate Property-Graph Şeması
+
+```mermaid
+flowchart LR
+    M1["(:Model)\nstg_orders / stg_diamonds"] -->|"[:FEEDS]"| M2["(:Model)\nfraud_features / fct_diamond_valuation"]
+    P["(:Policy)\nno_weekend_scale_up"] -->|"[:GOVERNS]"| M2
+    I["(:Incident)\non_failure / pre_execute"] -->|"[:TARGETS]"| M2
+    I -->|"[:PRODUCED]"| D["(:Decision)\nSCALE_UP / REPAIR_CODE"]
+    D -->|"[:SPAWNED]"| PA["(:Patch)\nPR_READY / REJECTED"]
+    PA -->|"[:MODIFIES]"| M2
+    F["(:Feedback)\nverdict=REJECTED\nreason='Kolonu silme'"] -->|"[:REVIEWED]"| PA
+```
+
+* **Düğümler (Nodes):**
+  * `(:Model {name, node_type, tier, breach_cost_per_hour, domain, sla})` — açılışta `dbt` `manifest.json` içinden `MERGE` ile senkronize edilir.
+  * `(:Policy {id, description, override_action, active})` — `policies/pipeguard_policy.yaml` üzerinden senkronize edilir.
+  * `(:Incident {event_id, dag_id, task_id, event_type, hook_phase, error_class, occurred_at})`
+  * `(:Decision {decision_id, action, execution_status, confidence, sla_risk_score, cost_delta_usd, created_at})`
+  * `(:Patch {patch_id, file_path, repair_provider, status, root_cause, summary, dropped_columns, sandbox_passed, created_at})`
+  * `(:Feedback {id, verdict, reason, actor, created_at})` — operatörün `Onayla` / `Reddet` kararları ve gerekçesi.
+
+### 6.3 Dört Bağlı Bağlam Yeteneği
+1. **Çok Adımlı Etki Yarıçapı (`pre_execute` Blast Radius):** `MATCH path = (m:Model {name: $model})-[:FEEDS*1..6]->(d:Model)` Cypher sorgusuyla tüm downstream zinciri, toplam saatlik risk maruziyeti (`total_blast_radius_usd_per_hr`) ve bu model/upstream'deki son arıza sayısı `< 2 ms` içinde hesaplanır.
+2. **Epizodik Graf Hafızalı Onarım (`on_failure` Memory Loop):** `RepairProvider` çağrılmadan önce Relate üzerinden hem hedef modelin hem de komşu modellerin geçmiş **`REJECTED` yamaları (operatör red gerekçeleriyle birlikte)** ve geçmiş başarılı onarımları Cypher ile çekilir (`graph_memory`) ve `repair_ctx` içine eklenir. Böylece ajan, operatörün daha önce reddettiği bir hatayı (ör. *"kolon silme, dashboard bozulur"*) ikinci kez tekrarlamaz.
+3. **Operatör Geri Bildirim Kenarı:** `POST /api/v1/patches/{patch_id}/reject` ve `/decisions/{id}/reject` çağrılarındaki `reason` alanı Relate'te `(:Feedback)-[:REVIEWED]->(:Patch)` kenarı olarak kalıcılaştırılır.
+4. **Relate Graf API Uç Noktaları (`/api/v1/graph/*`):**
+   * `GET /api/v1/graph/overview`: Canlı düğüm/ilişki sayıları, tüm topoloji (`nodes`, `edges`), Cypher çalışma süresi (`execute_ms`) ve `relate_store` yolu.
+   * `GET /api/v1/graph/context/{model_name}`: Seçili model için Blast Radius, bağlı YAML politikaları, geçmiş olay/yama/red hafızası ve çalıştırılan Cypher özeti.
+   * `POST /api/v1/graph/ask`: Hazır sorgu şablonları veya doğal dil ile Relate üzerinde salt-okunur Cypher sorgulama.

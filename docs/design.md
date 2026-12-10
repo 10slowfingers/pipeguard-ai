@@ -298,5 +298,23 @@ App.tsx (usePipeGuardStream -> WS /ws/stream + ilk hidrasyon: /events, /metrics/
     │           └── RepairDiffInspector.tsx   [on_failure: dbt build & satır farkı kanıtı + Diff + PR aç / ESCALATED kilidi]
     ├── [Görünüm 2: ShadowAuditView.tsx]      [GET /shadow-report, GET /audit-logs, GET /metrics/export]
     ├── [Görünüm 3: IntegrationsView.tsx]     [GET/PUT /providers, POST /calibration/simulate, GET/POST /integrations]
+    ├── [Görünüm 4: RelateGraphView.tsx]      [GET /graph/overview, GET /graph/context/{model}, POST /graph/ask]
     └── PolicyDrawer.tsx                      [POST /policies/preview, POST /policies, POST /policies/{id}/merge]
 ```
+
+---
+
+## 4. Sürüm 3.1 Eki — Relate Bağlı Bağlam Arayüz Güncellemeleri (`unslop` Korunarak)
+
+Relate graf entegrasyonu mevcut sessiz grafit palet (`#0A0A0B` / `#111113` / `#17171A`) ve 3 kontrollü sinyal rengi dışına çıkmadan, 3 cerrahi yüzey değişikliğiyle eklenir:
+
+1. **`SideRail.tsx` — 4. Sekme: `Bağlı Graf` (`Network` Lucide ikonu, `strokeWidth={1.5}`):**
+   * **`RelateGraphView.tsx`:**
+     * Üstte kutusuz tek satırlık özet: `Relate (in-process)` · düğüm/kenar sayısı · `Cypher 0.6 ms` · `relate_store`.
+     * Sol/orta alanda sade SVG topoloji görünümü (`Source → Staging → Mart`, bağlı `Policy`, `Patch` ve `Feedback` kenarları; herhangi bir modele tıklayınca sağda o modelin Blast Radius + Epizodik Hafıza detayı açılır).
+     * Alt kısımda 3 tek tıkla hazır Cypher sorusu + doğal dil sorgu kutusu (ör. *"Reddedilen onarım dersleri"*, *"En yüksek etki yarıçaplı modeller"*, *"Politika engeli alan modeller"*); sonuçlar sade tablo ve çalışan Cypher sorgusuyla gösterilir.
+2. **`RepairDiffInspector.tsx` — Relate Hafıza Bağlamı & Satır İçi Red Gerekçesi:**
+   * Yama üretilirken Relate'ten geçmiş operatör reddi veya benzer yama kullanıldıysa, **Değişiklik gerekçesi** bloğunun hemen üstünde tek sakin blok görünür: **`Relate hafızasından bağlandı (0.7 ms)`** (kullanılan geçmiş karar/red gerekçelerini listeler).
+   * **`Reddet`** butonuna tıklandığında ağır bir modal açmak yerine alt çubuk üstünde tek satırlık sakin bir girdi alanı açılır: `"Neden reddediyorsunuz? (Relate graf hafızasına kaydedilir)"` + `[Kaydet ve reddet]`.
+3. **`CostFormulaInspector.tsx` — Çok Adımlı Blast Radius Özeti:**
+   * Mevcut `LineageBreadcrumb` başlığının yanına Relate'ten gelen gerçek çok adımlı etki özeti eklenir: ör. `2 downstream model · toplam $7,500/sa risk · 0.6 ms Cypher`.
