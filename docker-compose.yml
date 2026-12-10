@@ -32,6 +32,7 @@ services:
     volumes:
       - ./dbt_project:/workspace/dbt_project:ro
       - ./policies:/workspace/policies
+      - ./relate_store:/workspace/relate_store
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-pipeguard}:${POSTGRES_PASSWORD:-pipeguard_secret}@db:5432/${POSTGRES_DB:-pipeguard}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -51,6 +52,7 @@ services:
       SANDBOX_TMP_DIR: /tmp/pipeguard-sandbox
       MAX_CONCURRENT_SANDBOX_RUNS: ${MAX_CONCURRENT_SANDBOX_RUNS:-2}
       POLICY_YAML_PATH: /workspace/policies/pipeguard_policy.yaml
+      RELATE_STORE_PATH: ${RELATE_STORE_PATH:-/workspace/relate_store}
       CONFIDENCE_THRESHOLD: ${CONFIDENCE_THRESHOLD:-0.85}
       INITIAL_AUTONOMY_MODE: ${INITIAL_AUTONOMY_MODE:-COPILOT}
       DECISION_TIMEOUT_SEC: ${DECISION_TIMEOUT_SEC:-2.0}

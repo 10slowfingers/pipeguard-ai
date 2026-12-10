@@ -21,6 +21,10 @@ dbt_project/.user.yml
 *.duckdb
 *.duckdb.wal
 
+# Embedded Neo4j Relate runtime store (created on startup; directory stays inspectable locally)
+relate_store/*
+!relate_store/.gitkeep
+
 # OS / Editor
 .DS_Store
 Thumbs.db
