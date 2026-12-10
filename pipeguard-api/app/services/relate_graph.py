@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import atexit
 import logging
+import queue
 import re
 import threading
 import time
+import weakref
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 from uuid import uuid4
 
 import relate
@@ -64,28 +67,74 @@ PRESET_QUERIES: dict[str, dict[str, str]] = {
 
 
 class RelateGraphStore:
-    """Thread-safe embedded Neo4j Relate (`relate-db`) graph store for blast radius & episodic agent memory."""
+    """Thread-safe embedded Neo4j Relate (`relate-db`) graph store for blast radius & episodic agent memory.
+
+    Relate connections are strictly thread-affine (DB-API threadsafety=1), so a dedicated
+    worker thread owns the connection and services requests via a FIFO queue.
+    """
 
     def __init__(self, store_path: str = ":memory:") -> None:
         self.store_path = store_path.strip() or ":memory:"
         if self.store_path != ":memory:":
             Path(self.store_path).parent.mkdir(parents=True, exist_ok=True)
-        self._lock = threading.Lock()
-        self._conn = relate.connect(self.store_path)
+        self._queue: queue.Queue[tuple[Callable[[], Any] | None, queue.Queue[tuple[bool, Any]]]] = queue.Queue()
+        self.connected = False
+        self._conn: Any = None
+        ready: queue.Queue[tuple[bool, Any]] = queue.Queue()
+        self._thread = threading.Thread(
+            target=self._worker_loop,
+            args=(ready,),
+            name="relate-db-owner",
+            daemon=True,
+        )
+        self._thread.start()
+        ok, payload = ready.get()
+        if not ok:
+            raise payload
         self.connected = True
+        self._ref = weakref.ref(self)
+        atexit.register(self._atexit_close, self._ref)
 
-    def close(self) -> None:
-        with self._lock:
-            if not self.connected:
+    def _worker_loop(self, ready: queue.Queue[tuple[bool, Any]]) -> None:
+        try:
+            self._conn = relate.connect(self.store_path)
+            ready.put((True, None))
+        except Exception as exc:
+            ready.put((False, exc))
+            return
+
+        while True:
+            fn, reply = self._queue.get()
+            if fn is None:
+                try:
+                    if self.store_path != ":memory:":
+                        self._conn.flush()
+                    self._conn.close()
+                    reply.put((True, None))
+                except Exception as exc:
+                    reply.put((False, exc))
                 return
             try:
-                if self.store_path != ":memory:":
-                    self._conn.flush()
-                self._conn.close()
+                reply.put((True, fn()))
             except Exception as exc:
-                logger.warning("Failed closing Relate store cleanly: %s", exc)
-            finally:
-                self.connected = False
+                reply.put((False, exc))
+
+    @staticmethod
+    def _atexit_close(ref: weakref.ReferenceType[RelateGraphStore]) -> None:
+        inst = ref()
+        if inst is not None:
+            inst.close()
+
+    def close(self) -> None:
+        if not self.connected:
+            return
+        self.connected = False
+        reply: queue.Queue[tuple[bool, Any]] = queue.Queue()
+        self._queue.put((None, reply))
+        ok, payload = reply.get(timeout=5.0)
+        self._thread.join(timeout=2.0)
+        if not ok:
+            logger.warning("Failed closing Relate store cleanly: %s", payload)
 
     def _run(
         self,
@@ -94,9 +143,10 @@ class RelateGraphStore:
         *,
         write: bool = False,
     ) -> tuple[list[dict[str, Any]], float]:
-        with self._lock:
-            if not self.connected:
-                return [], 0.0
+        if not self.connected:
+            return [], 0.0
+
+        def _exec_on_owner() -> tuple[list[dict[str, Any]], float]:
             t0 = time.perf_counter()
             cur = self._conn.execute(cypher, params or {})
             rows = [dict(r) for r in cur.fetchall()]
@@ -106,8 +156,19 @@ class RelateGraphStore:
                 if self.store_path != ":memory:":
                     self._conn.flush()
             exec_ms = getattr(summary, "execute_ms", None)
-            elapsed_ms = round(float(exec_ms), 2) if exec_ms is not None else round((time.perf_counter() - t0) * 1000.0, 2)
+            elapsed_ms = (
+                round(float(exec_ms), 2)
+                if exec_ms is not None
+                else round((time.perf_counter() - t0) * 1000.0, 2)
+            )
             return rows, elapsed_ms
+
+        reply: queue.Queue[tuple[bool, Any]] = queue.Queue()
+        self._queue.put((_exec_on_owner, reply))
+        ok, payload = reply.get()
+        if not ok:
+            raise payload
+        return payload
 
     def sync_lineage(self, resolver: ManifestLineageResolver) -> dict[str, int]:
         models_synced = 0

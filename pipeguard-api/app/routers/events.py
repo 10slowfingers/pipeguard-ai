@@ -50,6 +50,16 @@ async def _run_repair_pipeline(state: Any, event: PipelineEvent, decision: Decis
         },
     )
 
+    graph_memory: dict[str, Any] = {
+        "model": event.dbt_model or "",
+        "operator_feedback": [],
+        "verified_repairs": [],
+        "downstream_dependents": [],
+        "query_ms": 0.0,
+    }
+    if event.dbt_model and getattr(state, "relate_store", None) is not None:
+        graph_memory = state.relate_store.get_repair_memory(event.dbt_model)
+
     repair_ctx = {
         "dag_id": event.dag_id,
         "task_id": event.task_id,
@@ -57,6 +67,7 @@ async def _run_repair_pipeline(state: Any, event: PipelineEvent, decision: Decis
         "event_type": event.event_type,
         "error_context": event.error_context.model_dump(mode="json"),
         "downstream_consumers": event.sla.downstream_consumers,
+        "graph_memory": graph_memory,
     }
     raw_patch = await provider.generate_patch(repair_ctx)
     patch_id = str(uuid4())
@@ -124,6 +135,12 @@ async def _run_repair_pipeline(state: Any, event: PipelineEvent, decision: Decis
         "pr_url": pr_url,
         "status": patch_status,
         "generation_latency_ms": raw_patch.generation_latency_ms,
+        "graph_memory_used": {
+            "query_ms": graph_memory.get("query_ms", 0.0),
+            "operator_feedback": graph_memory.get("operator_feedback", []),
+            "verified_repairs_count": len(graph_memory.get("verified_repairs", [])),
+            "downstream_dependents": graph_memory.get("downstream_dependents", []),
+        },
         "created_at": datetime.now(timezone.utc).isoformat(),
         "_dbt_model": event.dbt_model,
         "_input_tokens": raw_patch.input_tokens,
@@ -131,6 +148,8 @@ async def _run_repair_pipeline(state: Any, event: PipelineEvent, decision: Decis
     }
     state.patches_by_id[patch_id] = patch_record
     await state.db_store.upsert_patch(patch_record)
+    if getattr(state, "relate_store", None) is not None:
+        state.relate_store.record_patch(patch_record, dbt_model=event.dbt_model)
     public_patch = {k: v for k, v in patch_record.items() if not k.startswith("_")}
     await state.ws_manager.broadcast("patch.generated", public_patch)
     await state.ws_manager.broadcast("metrics.updated", compute_metrics_summary(state))
@@ -202,7 +221,17 @@ async def _process_event(request: Request, event: PipelineEvent) -> tuple[EventD
                 created_at=now,
             )
         else:
-            eval_out = await provider.evaluate_pre_flight(enriched.model_dump(mode="json"))
+            metadata_payload = enriched.model_dump(mode="json")
+            blast_info: dict[str, Any] | None = None
+            if enriched.dbt_model and getattr(state, "relate_store", None) is not None:
+                blast_info = state.relate_store.get_blast_radius(enriched.dbt_model)
+                metadata_payload["blast_radius"] = {
+                    "downstream_count": blast_info["downstream_count"],
+                    "total_blast_radius_usd_per_hr": blast_info["total_blast_radius_usd_per_hr"],
+                    "recent_incidents": blast_info["recent_incidents"],
+                    "recent_rejections": blast_info["recent_rejections"],
+                }
+            eval_out = await provider.evaluate_pre_flight(metadata_payload)
             formula = evaluate_cost_formula(
                 CostFormulaInput(
                     current_tier=enriched.compute.current_tier,
@@ -238,6 +267,11 @@ async def _process_event(request: Request, event: PipelineEvent) -> tuple[EventD
             ]
             if enriched.sla.inherited_from:
                 rationale.append(f"inherited_from:{enriched.sla.inherited_from}")
+            if blast_info is not None:
+                rationale.append(
+                    f"relate_blast_radius:{blast_info['downstream_count']}_models_"
+                    f"${blast_info['total_blast_radius_usd_per_hr']:.0f}/hr ({blast_info['query_ms']}ms)"
+                )
             if policy_out.policy_override:
                 rationale.append(f"policy_override:{policy_out.policy_override.policy_id}")
 
@@ -294,6 +328,8 @@ async def _process_event(request: Request, event: PipelineEvent) -> tuple[EventD
     state.decisions_by_key[idem_key] = record
     state.event_log.insert(0, record)
     await state.db_store.save_event_decision(record)
+    if getattr(state, "relate_store", None) is not None:
+        state.relate_store.record_event_decision(record)
 
     await state.ws_manager.broadcast("decision.created", record.model_dump(mode="json"))
     await state.ws_manager.broadcast("metrics.updated", compute_metrics_summary(state))

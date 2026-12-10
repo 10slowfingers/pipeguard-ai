@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     confidence_threshold: float = 0.85
     initial_autonomy_mode: str = "COPILOT"
     decision_timeout_sec: float = 0.35
+    relate_store_path: str = ":memory:"
 
 
 settings = Settings()

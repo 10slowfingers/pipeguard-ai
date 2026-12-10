@@ -22,6 +22,7 @@ from app.services.db_store import PostgresStore
 from app.services.dbt_sandbox import DbtSandboxVerifier
 from app.services.git_pr_service import GitPRService
 from app.services.manifest_lineage import ManifestLineageResolver
+from app.services.relate_graph import RelateGraphStore
 from app.services.ws_manager import WSManager
 from app.services.yaml_policy_engine import YamlPolicyEngine
 
@@ -78,6 +79,7 @@ def create_app(
     policy_engine: YamlPolicyEngine | None = None,
     policy_yaml_path: Path | None = None,
     database_url: str | None = None,
+    relate_store_path: str | None = None,
     ingest_key: str | None = None,
     admin_token: str | None = None,
     autonomy_mode: str | None = None,
@@ -86,14 +88,25 @@ def create_app(
     db_url = settings.database_url if database_url is None else database_url
     db_store = PostgresStore(db_url)
 
+    graph_path = settings.relate_store_path if relate_store_path is None else relate_store_path
+    try:
+        relate_store = RelateGraphStore(graph_path)
+    except Exception:
+        relate_store = RelateGraphStore(":memory:")
+
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
         if await db_store.connect():
             await db_store.hydrate_state(app_instance.state)
+            for rec in reversed(app_instance.state.event_log):
+                relate_store.record_event_decision(rec)
+            for patch in app_instance.state.patches_by_id.values():
+                relate_store.record_patch(patch)
         try:
             yield
         finally:
             await db_store.close()
+            relate_store.close()
 
     application = FastAPI(title="PipeGuard AI", version="0.1.0", lifespan=lifespan)
 
@@ -101,6 +114,7 @@ def create_app(
     dbt_dir = Path(settings.dbt_project_dir)
 
     application.state.db_store = db_store
+    application.state.relate_store = relate_store
     application.state.autonomy_mode = (autonomy_mode or settings.initial_autonomy_mode).upper()
     application.state.autonomy_updated_at = datetime.now(timezone.utc).isoformat()
     application.state.confidence_threshold = (
@@ -111,6 +125,9 @@ def create_app(
     application.state.policy_yaml_path = yaml_path
     application.state.policy_engine = policy_engine or YamlPolicyEngine.from_file(yaml_path)
     application.state.lineage_resolver = lineage_resolver or _autoload_lineage(dbt_dir)
+    if application.state.lineage_resolver is not None:
+        relate_store.sync_lineage(application.state.lineage_resolver)
+    relate_store.sync_policies(application.state.policy_engine._policies)
     application.state.decision_provider = decision_provider or (
         GeminiDecisionProvider(
             api_key=settings.gemini_api_key,
@@ -142,6 +159,7 @@ def create_app(
         return {
             "status": "ok",
             "db": "connected" if application.state.db_store.connected else "in-memory",
+            "relate": "connected" if application.state.relate_store.connected else "disabled",
             "autonomy_mode": application.state.autonomy_mode,
             "policy_version_sha": application.state.policy_engine.version_sha,
             "repair_provider": application.state.repair_registry.active.provider_id,

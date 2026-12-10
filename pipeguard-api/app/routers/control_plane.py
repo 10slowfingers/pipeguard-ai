@@ -134,6 +134,11 @@ class NoteInput(BaseModel):
     reviewer_note: str | None = None
 
 
+class GraphAskInput(BaseModel):
+    question: str = ""
+    preset_id: str | None = None
+
+
 @router.get("/api/v1/autonomy")
 async def get_autonomy(request: Request, authorization: str | None = Header(default=None)) -> dict[str, Any]:
     _verify_admin(request, authorization)
@@ -300,6 +305,13 @@ async def approve_decision(
             rec.decision.execution_status = "APPROVED"
             rec.decision.directives.applied = True
             await state.db_store.update_decision_status(rec.decision)
+            if getattr(state, "relate_store", None) is not None:
+                state.relate_store.record_feedback(
+                    target_type="decision",
+                    target_id=decision_id,
+                    verdict="APPROVED",
+                    reason=(body.reviewer_note or body.reason or "") if body else "",
+                )
             await record_audit(state, "DECISION_APPROVED", "decision", decision_id, before, {"execution_status": "APPROVED"})
             dec_dict = rec.decision.model_dump(mode="json")
             await state.ws_manager.broadcast("decision.updated", dec_dict)
@@ -326,6 +338,13 @@ async def reject_decision(
             rec.decision.directives.target_tier = rec.event.compute.current_tier
             rec.decision.directives.defer_seconds = 0
             await state.db_store.update_decision_status(rec.decision)
+            if getattr(state, "relate_store", None) is not None:
+                state.relate_store.record_feedback(
+                    target_type="decision",
+                    target_id=decision_id,
+                    verdict="REJECTED",
+                    reason=(body.reason or body.reviewer_note or "") if body else "",
+                )
             await record_audit(state, "DECISION_REJECTED", "decision", decision_id, before, {"execution_status": "REJECTED"})
             dec_dict = rec.decision.model_dump(mode="json")
             await state.ws_manager.broadcast("decision.updated", dec_dict)
@@ -413,6 +432,13 @@ async def open_patch_pr(
     patch["pr_url"] = delivery.pr_url
     patch["status"] = "PR_OPENED"
     await state.db_store.upsert_patch(patch)
+    if getattr(state, "relate_store", None) is not None:
+        state.relate_store.record_feedback(
+            target_type="patch",
+            target_id=patch_id,
+            verdict="APPROVED",
+            reason=body.pr_title or "Doğrulanmış PR açıldı",
+        )
     await record_audit(state, "PATCH_PR_OPENED", "code_patch", patch_id, before, {"status": "PR_OPENED", "pr_branch": delivery.pr_branch})
 
     public = _public_patch(patch)
@@ -436,7 +462,22 @@ async def reject_patch(
     before = {"status": patch["status"]}
     patch["status"] = "REJECTED"
     await state.db_store.upsert_patch(patch)
-    await record_audit(state, "PATCH_REJECTED", "code_patch", patch_id, before, {"status": "REJECTED"})
+    reject_reason = (body.reason or body.reviewer_note or "") if body else ""
+    if getattr(state, "relate_store", None) is not None:
+        state.relate_store.record_feedback(
+            target_type="patch",
+            target_id=patch_id,
+            verdict="REJECTED",
+            reason=reject_reason,
+        )
+    await record_audit(
+        state,
+        "PATCH_REJECTED",
+        "code_patch",
+        patch_id,
+        before,
+        {"status": "REJECTED", "reason": reject_reason},
+    )
     public = _public_patch(patch)
     await state.ws_manager.broadcast("patch.updated", public)
     return public
@@ -535,6 +576,8 @@ async def merge_policy_proposal(
     proposal["git_status"] = "MERGED"
     proposal["is_active"] = True
     await state.db_store.upsert_policy(proposal)
+    if getattr(state, "relate_store", None) is not None:
+        state.relate_store.sync_policies(state.policy_engine._policies)
     await record_audit(
         state,
         "POLICY_MERGED",
@@ -633,9 +676,48 @@ async def list_integrations(request: Request, authorization: str | None = Header
         "items": [
             {"provider": "airflow", "name": "Airflow Pre-Flight & Failure Hook", "status": "CONNECTED" if last_event_at else "AWAITING_EVENTS", "last_event_at": last_event_at},
             {"provider": "dbt", "name": "dbt manifest.json & DuckDB Sandbox", "status": "CONNECTED" if state.lineage_resolver else "DISCONNECTED", "last_event_at": last_event_at},
+            {"provider": "relate", "name": "Neo4j Relate Embedded Graph (In-Process Cypher)", "status": "CONNECTED" if getattr(state, "relate_store", None) and state.relate_store.connected else "DISCONNECTED", "last_event_at": last_event_at},
             {"provider": "github", "name": "GitHub Verified PR Delivery", "status": "CONNECTED" if state.git_pr_service._token else "LOCAL_PATCH_MODE", "last_event_at": None},
         ]
     }
+
+
+@router.get("/api/v1/graph/overview")
+async def get_graph_overview(
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _verify_admin(request, authorization)
+    store = getattr(request.app.state, "relate_store", None)
+    if store is None:
+        raise HTTPException(status_code=503, detail="Relate graph store not initialized")
+    return store.get_overview()
+
+
+@router.get("/api/v1/graph/context/{model_name}")
+async def get_graph_model_context(
+    model_name: str,
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _verify_admin(request, authorization)
+    store = getattr(request.app.state, "relate_store", None)
+    if store is None:
+        raise HTTPException(status_code=503, detail="Relate graph store not initialized")
+    return store.get_model_context(model_name)
+
+
+@router.post("/api/v1/graph/ask")
+async def ask_graph(
+    body: GraphAskInput,
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _verify_admin(request, authorization)
+    store = getattr(request.app.state, "relate_store", None)
+    if store is None:
+        raise HTTPException(status_code=503, detail="Relate graph store not initialized")
+    return store.ask(question=body.question, preset_id=body.preset_id)
 
 
 @router.websocket("/ws/stream")
