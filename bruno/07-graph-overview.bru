@@ -1,0 +1,22 @@
+meta {
+  name: Relate Graph Overview
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/graph/overview
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{adminToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.engine: eq neo4j-relate
+  res.body.connected: eq true
+  res.body.counts.models: gte 1
+}
