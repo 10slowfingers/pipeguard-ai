@@ -4,6 +4,7 @@ import type {
   CodeRepairPatch,
   EventDecisionRecord,
   LineageGraph,
+  RelateModelContext,
 } from '../types/pipeguard';
 import { CostFormulaInspector } from './CostFormulaInspector';
 import { RepairDiffInspector } from './RepairDiffInspector';
@@ -15,10 +16,11 @@ interface EventInspectorProps {
   autonomyMode: AutonomyMode;
   confidenceThreshold: number;
   fetchLineage: (modelName: string) => Promise<LineageGraph>;
+  fetchModelContext?: (modelName: string) => Promise<RelateModelContext>;
   onApproveDecision: (decisionId: string) => void;
   onRejectDecision: (decisionId: string) => void;
   onOpenPR: (patchId: string) => void;
-  onRejectPatch: (patchId: string) => void;
+  onRejectPatch: (patchId: string, reason?: string) => void;
 }
 
 export function EventInspector({
@@ -28,17 +30,20 @@ export function EventInspector({
   autonomyMode,
   confidenceThreshold,
   fetchLineage,
+  fetchModelContext,
   onApproveDecision,
   onRejectDecision,
   onOpenPR,
   onRejectPatch,
 }: EventInspectorProps) {
   const [lineage, setLineage] = useState<LineageGraph | null>(null);
+  const [modelContext, setModelContext] = useState<RelateModelContext | null>(null);
   const modelName = record?.event.dbt_model ?? null;
 
   useEffect(() => {
     if (!modelName) {
       setLineage(null);
+      setModelContext(null);
       return;
     }
     let cancelled = false;
@@ -49,10 +54,21 @@ export function EventInspector({
       .catch(() => {
         if (!cancelled) setLineage(null);
       });
+    if (fetchModelContext) {
+      fetchModelContext(modelName)
+        .then((ctx) => {
+          if (!cancelled) setModelContext(ctx);
+        })
+        .catch(() => {
+          if (!cancelled) setModelContext(null);
+        });
+    } else {
+      setModelContext(null);
+    }
     return () => {
       cancelled = true;
     };
-  }, [modelName, fetchLineage]);
+  }, [modelName, fetchLineage, fetchModelContext]);
 
   if (!record) {
     return (
@@ -81,6 +97,7 @@ export function EventInspector({
           record={record}
           confidenceThreshold={confidenceThreshold}
           lineage={lineage}
+          modelContext={modelContext}
           onApprove={onApproveDecision}
           onReject={onRejectDecision}
         />

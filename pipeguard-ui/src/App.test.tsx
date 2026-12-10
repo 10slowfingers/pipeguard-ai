@@ -51,6 +51,76 @@ function mockApiFetch(overrides: Record<string, unknown> = {}) {
       human_escalation_rate_pct: 8.3,
     },
     '/api/v1/audit-logs': { items: [] },
+    '/api/v1/graph/overview': {
+      engine: 'neo4j-relate',
+      store_path: ':memory:',
+      connected: true,
+      counts: {
+        models: 2,
+        policies: 1,
+        incidents: 0,
+        decisions: 0,
+        patches: 0,
+        feedbacks: 0,
+        relationships: 1,
+      },
+      nodes: [
+        {
+          id: 'stg_orders',
+          node_type: 'staging',
+          tier: 'critical',
+          breach_cost_per_hour: 5000,
+          domain: 'fraud',
+          inherited_from: 'fraud_features',
+        },
+        {
+          id: 'fraud_features',
+          node_type: 'mart',
+          tier: 'critical',
+          breach_cost_per_hour: 5000,
+          domain: 'fraud',
+          inherited_from: '',
+        },
+      ],
+      edges: [{ source: 'stg_orders', target: 'fraud_features', rel_type: 'FEEDS' }],
+      recent_patches: [],
+      recent_feedback: [],
+      presets: [{ id: 'rejected_lessons', label: 'Reddedilen onarım dersleri' }],
+      query_ms: 0.45,
+    },
+    '/api/v1/graph/context/': {
+      model: 'stg_orders',
+      blast_radius: {
+        model: 'stg_orders',
+        downstream: [
+          {
+            model: 'fraud_features',
+            node_type: 'mart',
+            tier: 'critical',
+            breach_cost_per_hour: 5000,
+            domain: 'fraud',
+            hops: 1,
+          },
+        ],
+        downstream_count: 1,
+        total_blast_radius_usd_per_hr: 5000,
+        recent_incidents: 0,
+        recent_rejections: 0,
+        cypher: 'MATCH (m:Model) RETURN m',
+        query_ms: 0.52,
+      },
+      policies: [],
+      repair_memory: {
+        model: 'stg_orders',
+        scope_models: ['stg_orders', 'fraud_features'],
+        operator_feedback: [],
+        verified_repairs: [],
+        downstream_dependents: [],
+        cypher: 'MATCH (f:Feedback) RETURN f',
+        query_ms: 0.31,
+      },
+      total_query_ms: 0.83,
+    },
     ...overrides,
   };
 
@@ -74,12 +144,16 @@ describe('App Control Tower integration', () => {
     vi.unstubAllGlobals();
   });
 
-  it('hydrates telemetry, navigates all 3 views and toggles PolicyDrawer via P and Escape', async () => {
+  it('hydrates telemetry, navigates all 4 views and toggles PolicyDrawer via P and Escape', async () => {
     render(<App />);
 
     expect(await screen.findByText('$42.50')).toBeInTheDocument();
     expect(screen.getByText('PipeGuard')).toBeInTheDocument();
     expect(screen.getByText('pip install pipeguard-airflow')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bağlı graf' }));
+    expect(await screen.findByText('Bağlı bağlam grafı (Neo4j Relate)')).toBeInTheDocument();
+    expect(await screen.findByText('Cypher 0.83 ms')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Gölge ve denetim' }));
     expect(screen.getByText('Gölge mod raporu ve denetim günlüğü')).toBeInTheDocument();

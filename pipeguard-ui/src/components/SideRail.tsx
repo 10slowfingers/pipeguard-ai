@@ -1,6 +1,6 @@
-import { Activity, FileCode2, SlidersHorizontal } from 'lucide-react';
+import { Activity, FileCode2, Network, SlidersHorizontal } from 'lucide-react';
 
-export type NavTab = 'stream' | 'shadow' | 'integrations';
+export type NavTab = 'stream' | 'graph' | 'shadow' | 'integrations';
 
 interface SideRailProps {
   activeTab: NavTab;
@@ -9,6 +9,7 @@ interface SideRailProps {
 
 const ITEMS: Array<{ id: NavTab; label: string; Icon: typeof Activity }> = [
   { id: 'stream', label: 'Akış', Icon: Activity },
+  { id: 'graph', label: 'Bağlı graf', Icon: Network },
   { id: 'shadow', label: 'Gölge ve denetim', Icon: FileCode2 },
   { id: 'integrations', label: 'Bağlantılar ve modeller', Icon: SlidersHorizontal },
 ];

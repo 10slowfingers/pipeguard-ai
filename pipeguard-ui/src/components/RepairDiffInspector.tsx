@@ -1,4 +1,5 @@
-import { AlertTriangle, Check, Download, ExternalLink, Lock, X } from 'lucide-react';
+import { AlertTriangle, Check, Database, Download, ExternalLink, Lock, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type { AutonomyMode, CodeRepairPatch, LineageGraph } from '../types/pipeguard';
 import { LineageBreadcrumb } from './LineageBreadcrumb';
 
@@ -9,7 +10,7 @@ interface RepairDiffInspectorProps {
   lineage?: LineageGraph | null;
   activeModel?: string | null;
   onOpenPR: (patchId: string) => void;
-  onReject: (patchId: string) => void;
+  onReject: (patchId: string, reason?: string) => void;
 }
 
 export function RepairDiffInspector({
@@ -21,6 +22,14 @@ export function RepairDiffInspector({
   onOpenPR,
   onReject,
 }: RepairDiffInspectorProps) {
+  const [rejecting, setRejecting] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+
+  useEffect(() => {
+    setRejecting(false);
+    setRejectReason('');
+  }, [patch?.patch_id]);
+
   if (!patch) {
     const step1Done = stage === 'VERIFYING';
     return (
@@ -46,6 +55,11 @@ export function RepairDiffInspector({
   const escalated = patch.status === 'ESCALATED_TO_HUMAN' || !verified;
   const isShadow = autonomyMode === 'SHADOW';
   const diffLines = patch.unified_diff.split('\n');
+  const graphMemory = patch.graph_memory_used;
+  const hasGraphMemory = Boolean(
+    graphMemory &&
+      (graphMemory.operator_feedback.length > 0 || graphMemory.verified_repairs_count > 0),
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-surface">
@@ -128,6 +142,38 @@ export function RepairDiffInspector({
           })}
         </div>
 
+        {hasGraphMemory && graphMemory && (
+          <section className="space-y-2 border-t border-line-subtle pt-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 className="inline-flex items-center gap-1.5 text-[12px] font-medium text-signal-positiveInk">
+                <Database className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span>Relate hafızasından bağlandı</span>
+              </h3>
+              <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+                {graphMemory.query_ms.toFixed(2)} ms Cypher
+                {graphMemory.verified_repairs_count > 0
+                  ? ` · ${graphMemory.verified_repairs_count} doğrulanmış yama`
+                  : ''}
+              </span>
+            </div>
+            {graphMemory.operator_feedback.length > 0 && (
+              <div className="space-y-1.5">
+                {graphMemory.operator_feedback.map((fb, idx) => (
+                  <div
+                    key={`${fb.patch_id}-${idx}`}
+                    className="rounded-lg border border-line-subtle bg-code px-3 py-2 text-[12px]"
+                  >
+                    <p className="font-mono text-[11px] text-signal-attentionInk">
+                      {fb.verdict} · {fb.model}
+                    </p>
+                    <p className="mt-0.5 text-ink-primary">{fb.reason}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
         <section className="space-y-2 border-t border-line-subtle pt-4">
           <div className="flex items-baseline justify-between gap-3">
             <h3 className="text-[12px] font-medium text-ink-muted">Değişiklik gerekçesi</h3>
@@ -175,6 +221,43 @@ export function RepairDiffInspector({
         )}
       </div>
 
+      {rejecting && !escalated && !isShadow && patch.status === 'PR_READY' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const trimmed = rejectReason.trim();
+            onReject(patch.patch_id, trimmed || undefined);
+            setRejecting(false);
+            setRejectReason('');
+          }}
+          className="flex shrink-0 items-center gap-2 border-t border-line-subtle bg-code px-5 py-2.5"
+        >
+          <input
+            type="text"
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="Neden reddediyorsunuz? (Relate hafızasına kaydedilir)"
+            className="h-8 min-w-0 flex-1 rounded-lg border border-line-default bg-surface px-3 text-[12px] text-ink-primary placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setRejecting(false);
+              setRejectReason('');
+            }}
+            className="h-8 shrink-0 rounded-lg border border-line-default px-2.5 text-[12px] text-ink-secondary transition-colors hover:border-line-focus hover:text-ink-primary"
+          >
+            İptal
+          </button>
+          <button
+            type="submit"
+            className="h-8 shrink-0 rounded-lg border border-signal-danger/40 bg-signal-danger/15 px-3 text-[12px] font-medium text-signal-dangerInk transition-colors hover:bg-signal-danger/25"
+          >
+            Kaydet ve reddet
+          </button>
+        </form>
+      )}
+
       <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-t border-line-subtle bg-surface px-5">
         <span className="truncate text-[12px] text-ink-muted">
           Production&apos;a otomatik birleştirme kapalı
@@ -202,11 +285,13 @@ export function RepairDiffInspector({
                 <span>.patch indir</span>
               </a>
             )
+          ) : patch.status === 'REJECTED' ? (
+            <span className="text-[12px] text-ink-muted">Reddedildi · Relate hafızasına işlendi</span>
           ) : !escalated && !isShadow && patch.status === 'PR_READY' ? (
             <>
               <button
                 type="button"
-                onClick={() => onReject(patch.patch_id)}
+                onClick={() => setRejecting(true)}
                 className="h-8 rounded-lg border border-line-default px-3 text-[13px] text-ink-secondary transition-colors hover:border-line-focus hover:text-ink-primary"
               >
                 Reddet

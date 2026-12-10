@@ -3,6 +3,7 @@ import { DecisionLedger } from './components/DecisionLedger';
 import { EventInspector } from './components/EventInspector';
 import { IntegrationsView } from './components/IntegrationsView';
 import { PolicyDrawer } from './components/PolicyDrawer';
+import { RelateGraphView } from './components/RelateGraphView';
 import { ShadowAuditView } from './components/ShadowAuditView';
 import { SideRail, type NavTab } from './components/SideRail';
 import { TelemetryStrip } from './components/TelemetryStrip';
@@ -98,13 +99,22 @@ export function App() {
                 autonomyMode={state.autonomyMode}
                 confidenceThreshold={state.confidenceThreshold}
                 fetchLineage={actions.fetchLineage}
+                fetchModelContext={actions.fetchModelContext}
                 onApproveDecision={(id) => void actions.approveDecision(id)}
                 onRejectDecision={(id) => void actions.rejectDecision(id)}
                 onOpenPR={(id) => void actions.openPatchPR(id)}
-                onRejectPatch={(id) => void actions.rejectPatch(id)}
+                onRejectPatch={(id, reason) => void actions.rejectPatch(id, reason)}
               />
             </main>
           </>
+        )}
+
+        {activeTab === 'graph' && (
+          <RelateGraphView
+            fetchOverview={actions.fetchGraphOverview}
+            fetchModelContext={actions.fetchModelContext}
+            askGraph={actions.askGraph}
+          />
         )}
 
         {activeTab === 'shadow' && (

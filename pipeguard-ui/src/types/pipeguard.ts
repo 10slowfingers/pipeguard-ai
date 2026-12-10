@@ -157,7 +157,119 @@ export interface CodeRepairPatch {
   pr_url: string | null;
   status: PatchStatus;
   generation_latency_ms: number;
+  graph_memory_used?: GraphMemoryUsed;
   created_at: string;
+}
+
+export interface GraphFeedbackItem {
+  id?: string;
+  verdict: string;
+  reason: string;
+  actor?: string;
+  model: string;
+  patch_id: string;
+  file_path?: string;
+  summary?: string;
+  created_at: string;
+}
+
+export interface GraphMemoryUsed {
+  query_ms: number;
+  operator_feedback: GraphFeedbackItem[];
+  verified_repairs_count: number;
+  downstream_dependents: Array<{
+    model: string;
+    tier: string;
+    breach_cost_per_hour: number;
+  }>;
+}
+
+export interface RelateGraphNode {
+  id: string;
+  node_type: string;
+  tier: string;
+  breach_cost_per_hour: number;
+  domain: string;
+  inherited_from: string;
+}
+
+export interface RelateGraphOverview {
+  engine: string;
+  store_path: string;
+  connected: boolean;
+  counts: {
+    models: number;
+    policies: number;
+    incidents: number;
+    decisions: number;
+    patches: number;
+    feedbacks: number;
+    relationships: number;
+  };
+  nodes: RelateGraphNode[];
+  edges: Array<{ source: string; target: string; rel_type: string }>;
+  recent_patches: Array<{
+    patch_id: string;
+    status: string;
+    model: string;
+    summary: string;
+  }>;
+  recent_feedback: GraphFeedbackItem[];
+  presets: Array<{ id: string; label: string }>;
+  query_ms: number;
+}
+
+export interface RelateModelContext {
+  model: string;
+  blast_radius: {
+    model: string;
+    downstream: Array<{
+      model: string;
+      node_type: string;
+      tier: string;
+      breach_cost_per_hour: number;
+      domain: string;
+      hops: number;
+    }>;
+    downstream_count: number;
+    total_blast_radius_usd_per_hr: number;
+    recent_incidents: number;
+    recent_rejections: number;
+    cypher: string;
+    query_ms: number;
+  };
+  policies: Array<{ id: string; description: string; override_action: string }>;
+  repair_memory: {
+    model: string;
+    scope_models: string[];
+    operator_feedback: GraphFeedbackItem[];
+    verified_repairs: Array<{
+      patch_id: string;
+      model: string;
+      root_cause: string;
+      summary: string;
+      status: string;
+      created_at: string;
+    }>;
+    downstream_dependents: Array<{
+      model: string;
+      tier: string;
+      breach_cost_per_hour: number;
+    }>;
+    cypher: string;
+    query_ms: number;
+  };
+  total_query_ms: number;
+}
+
+export interface RelateAskResponse {
+  question: string;
+  preset_id: string | null;
+  cypher: string;
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+  query_ms: number;
+  error: string | null;
 }
 
 export interface MetricsSummary {

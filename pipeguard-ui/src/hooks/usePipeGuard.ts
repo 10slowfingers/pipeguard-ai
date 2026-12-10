@@ -12,6 +12,9 @@ import type {
   PolicyPreviewResponse,
   PolicyProposal,
   ProviderConfig,
+  RelateAskResponse,
+  RelateGraphOverview,
+  RelateModelContext,
   ShadowReport,
   WSEventEnvelope,
 } from '../types/pipeguard';
@@ -389,10 +392,10 @@ export function usePipeGuard() {
     void hydrate();
   }, [hydrate]);
 
-  const rejectDecision = useCallback(async (decisionId: string) => {
+  const rejectDecision = useCallback(async (decisionId: string, reason?: string) => {
     const dec = await apiJson<DecisionResult>(`/api/v1/decisions/${decisionId}/reject`, {
       method: 'POST',
-      body: JSON.stringify({}),
+      body: JSON.stringify(reason ? { reason } : {}),
     });
     setState((prev) =>
       reduceStreamEnvelope(prev, {
@@ -421,10 +424,10 @@ export function usePipeGuard() {
     void hydrate();
   }, [hydrate]);
 
-  const rejectPatch = useCallback(async (patchId: string) => {
+  const rejectPatch = useCallback(async (patchId: string, reason?: string) => {
     const patch = await apiJson<CodeRepairPatch>(`/api/v1/patches/${patchId}/reject`, {
       method: 'POST',
-      body: JSON.stringify({}),
+      body: JSON.stringify(reason ? { reason } : {}),
     });
     setState((prev) =>
       reduceStreamEnvelope(prev, {
@@ -487,6 +490,21 @@ export function usePipeGuard() {
     return apiJson<LineageGraph>(`/api/v1/lineage/${encodeURIComponent(modelName)}`);
   }, []);
 
+  const fetchGraphOverview = useCallback(async () => {
+    return apiJson<RelateGraphOverview>('/api/v1/graph/overview');
+  }, []);
+
+  const fetchModelContext = useCallback(async (modelName: string) => {
+    return apiJson<RelateModelContext>(`/api/v1/graph/context/${encodeURIComponent(modelName)}`);
+  }, []);
+
+  const askGraph = useCallback(async (question: string, presetId?: string) => {
+    return apiJson<RelateAskResponse>('/api/v1/graph/ask', {
+      method: 'POST',
+      body: JSON.stringify({ question, preset_id: presetId ?? null }),
+    });
+  }, []);
+
   return {
     state,
     actions: {
@@ -505,6 +523,9 @@ export function usePipeGuard() {
       mergePolicy,
       simulateCalibration,
       fetchLineage,
+      fetchGraphOverview,
+      fetchModelContext,
+      askGraph,
     },
   };
 }

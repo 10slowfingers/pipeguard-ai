@@ -1,11 +1,12 @@
-import { Shield } from 'lucide-react';
-import type { EventDecisionRecord, LineageGraph } from '../types/pipeguard';
+import { Database, Shield } from 'lucide-react';
+import type { EventDecisionRecord, LineageGraph, RelateModelContext } from '../types/pipeguard';
 import { LineageBreadcrumb } from './LineageBreadcrumb';
 
 interface CostFormulaInspectorProps {
   record: EventDecisionRecord;
   confidenceThreshold: number;
   lineage: LineageGraph | null;
+  modelContext?: RelateModelContext | null;
   onApprove: (decisionId: string) => void;
   onReject: (decisionId: string) => void;
 }
@@ -25,6 +26,7 @@ export function CostFormulaInspector({
   record,
   confidenceThreshold,
   lineage,
+  modelContext = null,
   onApprove,
   onReject,
 }: CostFormulaInspectorProps) {
@@ -197,6 +199,27 @@ export function CostFormulaInspector({
             {decision.decision_provider} · {Math.round(decision.latency_ms)} ms · {decision.output_tokens} output token · politika {policyShortSha}
           </p>
         </div>
+
+        {modelContext && (
+          <div className="space-y-1.5 rounded-lg border border-line-subtle bg-code px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2 text-[12px]">
+              <span className="inline-flex items-center gap-1.5 font-medium text-ink-primary">
+                <Database className="h-3.5 w-3.5 text-signal-positiveInk" strokeWidth={1.5} />
+                <span>Etki yarıçapı (Neo4j Relate)</span>
+              </span>
+              <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+                {modelContext.blast_radius.query_ms.toFixed(2)} ms Cypher
+              </span>
+            </div>
+            <p className="font-mono text-[12px] tabular-nums text-ink-secondary">
+              {modelContext.blast_radius.downstream_count} downstream · toplam $
+              {modelContext.blast_radius.total_blast_radius_usd_per_hr.toLocaleString('en-US')}/sa risk
+              {modelContext.blast_radius.recent_rejections > 0
+                ? ` · ${modelContext.blast_radius.recent_rejections} reddedilen onarım`
+                : ''}
+            </p>
+          </div>
+        )}
 
         <LineageBreadcrumb lineage={lineage} activeModel={event.dbt_model} />
       </div>

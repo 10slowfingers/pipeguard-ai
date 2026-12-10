@@ -2,7 +2,12 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CostFormulaInspector } from './CostFormulaInspector';
 import { RepairDiffInspector } from './RepairDiffInspector';
-import type { CodeRepairPatch, EventDecisionRecord, LineageGraph } from '../types/pipeguard';
+import type {
+  CodeRepairPatch,
+  EventDecisionRecord,
+  LineageGraph,
+  RelateModelContext,
+} from '../types/pipeguard';
 
 const fraudRecord: EventDecisionRecord = {
   event: {
@@ -170,6 +175,48 @@ describe('CostFormulaInspector', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Onayla' }));
     expect(onApprove).toHaveBeenCalledWith('dec-fraud');
+  });
+
+  it('shows Neo4j Relate blast radius summary when modelContext is provided', () => {
+    const modelContext: RelateModelContext = {
+      model: 'fraud_features',
+      blast_radius: {
+        model: 'fraud_features',
+        downstream: [],
+        downstream_count: 2,
+        total_blast_radius_usd_per_hr: 7500,
+        recent_incidents: 1,
+        recent_rejections: 1,
+        cypher: 'MATCH (m:Model) RETURN m',
+        query_ms: 0.61,
+      },
+      policies: [],
+      repair_memory: {
+        model: 'fraud_features',
+        scope_models: ['fraud_features'],
+        operator_feedback: [],
+        verified_repairs: [],
+        downstream_dependents: [],
+        cypher: 'MATCH (f:Feedback) RETURN f',
+        query_ms: 0.25,
+      },
+      total_query_ms: 0.86,
+    };
+
+    render(
+      <CostFormulaInspector
+        record={fraudRecord}
+        confidenceThreshold={0.85}
+        lineage={lineage}
+        modelContext={modelContext}
+        onApprove={vi.fn()}
+        onReject={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Etki yarıçapı (Neo4j Relate)')).toBeInTheDocument();
+    expect(screen.getByText('0.61 ms Cypher')).toBeInTheDocument();
+    expect(screen.getByText(/2 downstream · toplam \$7,500\/sa risk · 1 reddedilen onarım/)).toBeInTheDocument();
   });
 });
 
