@@ -52,7 +52,7 @@ services:
       SANDBOX_TMP_DIR: /tmp/pipeguard-sandbox
       MAX_CONCURRENT_SANDBOX_RUNS: ${MAX_CONCURRENT_SANDBOX_RUNS:-2}
       POLICY_YAML_PATH: /workspace/policies/pipeguard_policy.yaml
-      RELATE_STORE_PATH: ${RELATE_STORE_PATH:-/workspace/relate_store}
+      RELATE_STORE_PATH: ${RELATE_STORE_PATH:-/workspace/relate_store/pipeguard}
       CONFIDENCE_THRESHOLD: ${CONFIDENCE_THRESHOLD:-0.85}
       INITIAL_AUTONOMY_MODE: ${INITIAL_AUTONOMY_MODE:-COPILOT}
       DECISION_TIMEOUT_SEC: ${DECISION_TIMEOUT_SEC:-2.0}

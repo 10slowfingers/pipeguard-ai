@@ -2,8 +2,11 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+import logging
 from pathlib import Path
 from typing import Any, AsyncIterator
+
+logger = logging.getLogger(__name__)
 
 from fastapi import FastAPI
 
@@ -91,7 +94,8 @@ def create_app(
     graph_path = settings.relate_store_path if relate_store_path is None else relate_store_path
     try:
         relate_store = RelateGraphStore(graph_path)
-    except Exception:
+    except Exception as exc:
+        logger.warning("Failed to open Neo4j Relate store at %s (%s); falling back to :memory:", graph_path, exc)
         relate_store = RelateGraphStore(":memory:")
 
     @asynccontextmanager
