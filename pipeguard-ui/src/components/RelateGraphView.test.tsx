@@ -155,6 +155,19 @@ describe('RelateGraphView and RepairDiffInspector memory flow', () => {
     expect(await screen.findByText('Cypher 1.05 ms')).toBeInTheDocument();
     expect(screen.getByText('(1 adım)')).toBeInTheDocument();
 
+    const topologySvg = screen.getByRole('img', { name: 'Neo4j Relate veri soyu grafı' });
+    expect(topologySvg.querySelectorAll('path[data-edge]').length).toBe(2);
+    expect(
+      topologySvg.querySelector('path[data-edge="stg_orders->fraud_features"]')?.getAttribute('data-highlighted'),
+    ).toBe('true');
+
+    const chainSvg = screen.getByRole('img', { name: 'Neo4j Relate bağlı bağlam şeması' });
+    expect(chainSvg).toBeInTheDocument();
+    expect(chainSvg.textContent).toContain(':REVIEWED');
+    expect(chainSvg.textContent).toContain(':MODIFIES');
+    expect(chainSvg.textContent).toContain(':GOVERNS');
+    expect(chainSvg.textContent).toContain(':FEEDS');
+
     fireEvent.click(screen.getByRole('button', { name: 'Reddedilen onarım dersleri' }));
     await waitFor(() => expect(askGraph).toHaveBeenCalledWith('Reddedilen onarım dersleri', 'rejected_lessons'));
     expect(await screen.findByText('avg_margin_pct kolonunu silme')).toBeInTheDocument();

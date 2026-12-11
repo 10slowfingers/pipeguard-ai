@@ -1,23 +1,17 @@
 import { ArrowRight, Database, Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   RelateAskResponse,
-  RelateGraphNode,
   RelateGraphOverview,
   RelateModelContext,
 } from '../types/pipeguard';
+import { RelateContextChain, RelateTopologyGraph } from './RelateGraphCanvas';
 
 interface RelateGraphViewProps {
   fetchOverview: () => Promise<RelateGraphOverview>;
   fetchModelContext: (modelName: string) => Promise<RelateModelContext>;
   askGraph: (question: string, presetId?: string) => Promise<RelateAskResponse>;
 }
-
-const LAYER_ORDER: Array<{ key: string; label: string }> = [
-  { key: 'source', label: 'Kaynaklar' },
-  { key: 'staging', label: 'Ara modeller (Staging)' },
-  { key: 'mart', label: 'Mart tabloları' },
-];
 
 export function RelateGraphView({
   fetchOverview,
@@ -75,8 +69,21 @@ export function RelateGraphView({
     }
   };
 
-  const nodesByLayer = (layer: string): RelateGraphNode[] =>
-    (overview?.nodes ?? []).filter((n) => n.node_type === layer);
+  const blastRadiusModels = useMemo(
+    () => new Set((context?.blast_radius.downstream ?? []).map((d) => d.model)),
+    [context],
+  );
+
+  const feedbackModels = useMemo(() => {
+    const models = new Set<string>();
+    for (const fb of overview?.recent_feedback ?? []) {
+      if (fb.model) models.add(fb.model);
+    }
+    for (const fb of context?.repair_memory.operator_feedback ?? []) {
+      if (fb.model) models.add(fb.model);
+    }
+    return models;
+  }, [overview, context]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-canvas p-6">
@@ -106,51 +113,34 @@ export function RelateGraphView({
           )}
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
-          <section className="space-y-4 rounded-xl border border-line-subtle bg-surface p-5">
-            <div className="flex items-baseline justify-between">
+        <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+          <section className="space-y-3 rounded-xl border border-line-subtle bg-surface p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-[13px] font-medium text-ink-primary">Model ve veri soyu topolojisi</h2>
-              <span className="font-mono text-[11px] text-ink-muted">
-                Etki yarıçapını incelemek için bir model seçin
-              </span>
+              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-ink-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-signal-positive" />
+                  <span>Seçili model</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-0.5 w-3 bg-signal-attention" />
+                  <span>Etki yarıçapı (:FEEDS)</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-signal-attention" />
+                  <span>Hafıza kayıtlı</span>
+                </span>
+              </div>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-3">
-              {LAYER_ORDER.map(({ key, label }) => {
-                const layerNodes = nodesByLayer(key);
-                return (
-                  <div key={key} className="space-y-2 rounded-lg border border-line-subtle bg-code p-3">
-                    <p className="text-[12px] font-medium text-ink-muted">{label}</p>
-                    <div className="space-y-1.5">
-                      {layerNodes.length === 0 ? (
-                        <p className="text-[12px] text-ink-muted">—</p>
-                      ) : (
-                        layerNodes.map((node) => {
-                          const active = selectedModel === node.id;
-                          return (
-                            <button
-                              key={node.id}
-                              type="button"
-                              onClick={() => setSelectedModel(node.id)}
-                              className={`flex w-full flex-col gap-0.5 rounded-md border px-2.5 py-2 text-left transition-colors ${
-                                active
-                                  ? 'border-line-focus bg-elevated text-ink-primary'
-                                  : 'border-line-subtle bg-surface text-ink-secondary hover:border-line-default hover:text-ink-primary'
-                              }`}
-                            >
-                              <span className="truncate font-mono text-[12px] font-medium">{node.id}</span>
-                              <span className="font-mono text-[11px] tabular-nums text-ink-muted">
-                                {node.tier} · ${node.breach_cost_per_hour.toLocaleString('en-US')}/sa
-                              </span>
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <RelateTopologyGraph
+              nodes={overview?.nodes ?? []}
+              edges={overview?.edges ?? []}
+              selectedModel={selectedModel}
+              blastRadiusModels={blastRadiusModels}
+              feedbackModels={feedbackModels}
+              onSelectModel={setSelectedModel}
+            />
           </section>
 
           <section className="space-y-4 rounded-xl border border-line-subtle bg-surface p-5">
@@ -170,6 +160,11 @@ export function RelateGraphView({
                   <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                     Cypher {context.total_query_ms.toFixed(2)} ms
                   </span>
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-[12px] font-medium text-ink-muted">Bağlı bağlam zinciri</h3>
+                  <RelateContextChain context={context} />
                 </div>
 
                 <div className="space-y-2">
