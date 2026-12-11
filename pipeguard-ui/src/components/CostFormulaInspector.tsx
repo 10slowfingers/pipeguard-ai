@@ -1,4 +1,5 @@
 import { Database, Shield } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { EventDecisionRecord, LineageGraph, RelateModelContext } from '../types/pipeguard';
 import { LineageBreadcrumb } from './LineageBreadcrumb';
 
@@ -30,6 +31,7 @@ export function CostFormulaInspector({
   onApprove,
   onReject,
 }: CostFormulaInspectorProps) {
+  const { t } = useI18n();
   const { event, decision } = record;
   const rows = [...decision.cost_breakdown].sort(
     (a, b) => a.total_expected_cost_usd - b.total_expected_cost_usd,
@@ -50,7 +52,8 @@ export function CostFormulaInspector({
               {modelTitle}
             </h2>
             <p className="font-mono text-[12px] text-ink-secondary tabular-nums">
-              {event.sla.business_criticality} · ${event.sla.breach_cost_per_hour.toLocaleString('en-US')}/sa
+              {event.sla.business_criticality} · ${event.sla.breach_cost_per_hour.toLocaleString('en-US')}
+              {t('cost.perHour')}
               {event.sla.sla_clock_utc ? ` · SLA ${event.sla.sla_clock_utc}` : ''}
             </p>
           </div>
@@ -60,16 +63,16 @@ export function CostFormulaInspector({
               <button
                 type="button"
                 onClick={() => onReject(decision.decision_id)}
-                className="h-8 rounded-lg border border-line-default bg-transparent px-3 text-[13px] text-ink-secondary transition-colors hover:border-line-focus hover:text-ink-primary"
+                className="h-8 rounded-lg border border-line-default bg-transparent px-3 text-[13px] text-ink-secondary transition-[colors,transform] duration-150 hover:border-line-focus hover:text-ink-primary active:scale-[0.98]"
               >
-                Reddet
+                {t('cost.reject')}
               </button>
               <button
                 type="button"
                 onClick={() => onApprove(decision.decision_id)}
-                className="h-8 rounded-lg bg-ink-primary px-3 text-[13px] font-medium text-canvas transition-colors hover:bg-ink-primary/90"
+                className="h-8 rounded-lg bg-ink-primary px-3 text-[13px] font-medium text-canvas transition-[colors,transform] duration-150 hover:bg-ink-primary/90 active:scale-[0.98]"
               >
-                Onayla
+                {t('cost.approve')}
               </button>
             </div>
           )}
@@ -87,23 +90,23 @@ export function CostFormulaInspector({
 
         <div className="space-y-2.5">
           <div className="flex items-baseline justify-between">
-            <h3 className="text-[13px] font-medium text-ink-primary">Maliyet denklemi</h3>
+            <h3 className="text-[13px] font-medium text-ink-primary">{t('cost.equationTitle')}</h3>
             <span className="font-mono text-[11px] text-ink-muted">
-              compute(a) + P(ihlal|a) × gecikme × ihlal maliyeti
+              {t('cost.equationFormula')}
             </span>
           </div>
 
           {rows.length === 0 ? (
             <p className="rounded-lg border border-line-subtle bg-code px-3 py-3 text-[12px] text-ink-muted">
-              Fail-open veya acil durum kararı: maliyet tablosu üretilmedi.
+              {t('cost.noBreakdown')}
             </p>
           ) : (
             <div className="overflow-hidden rounded-lg border border-line-subtle bg-code">
               <div className="grid grid-cols-[110px_76px_64px_1fr] items-center gap-2 border-b border-line-subtle px-3 py-2 text-[12px] text-ink-muted">
-                <span>Eylem</span>
-                <span className="text-right">Compute</span>
-                <span className="text-right">P(ihlal)</span>
-                <span className="text-right">Toplam maliyet</span>
+                <span>{t('cost.colAction')}</span>
+                <span className="text-right">{t('cost.colCompute')}</span>
+                <span className="text-right">{t('cost.colBreachProb')}</span>
+                <span className="text-right">{t('cost.colTotal')}</span>
               </div>
 
               {rows.map((row) => {
@@ -131,7 +134,7 @@ export function CostFormulaInspector({
                       {blocked && (
                         <span className="text-[11px] text-signal-attentionInk">
                           {row.blocked_by_policy === 'sla_deadline_guard'
-                            ? 'SLA sınırı'
+                            ? t('cost.slaGuard')
                             : row.blocked_by_policy}
                         </span>
                       )}
@@ -175,10 +178,12 @@ export function CostFormulaInspector({
 
         <div className="space-y-2">
           <div className="flex items-center justify-between text-[12px]">
-            <span className="text-ink-muted">Kalibre güven</span>
+            <span className="text-ink-muted">{t('cost.calibratedConfidence')}</span>
             <span className="font-mono tabular-nums text-ink-primary">
               {decision.confidence.toFixed(2)}{' '}
-              <span className="text-ink-muted">(eşik {confidenceThreshold.toFixed(2)})</span>
+              <span className="text-ink-muted">
+                {t('cost.threshold', { value: confidenceThreshold.toFixed(2) })}
+              </span>
             </span>
           </div>
           <div className="relative h-1.5 w-full rounded-full bg-elevated">
@@ -190,13 +195,18 @@ export function CostFormulaInspector({
             />
             <span
               aria-hidden="true"
-              title={`Güven eşiği ${confidenceThreshold.toFixed(2)}`}
+              title={t('cost.thresholdTitle', { value: confidenceThreshold.toFixed(2) })}
               className="absolute -top-0.5 h-2.5 w-px bg-ink-primary"
               style={{ left: `${thresholdPct}%` }}
             />
           </div>
           <p className="font-mono text-[11px] tabular-nums text-ink-muted">
-            {decision.decision_provider} · {Math.round(decision.latency_ms)} ms · {decision.output_tokens} output token · politika {policyShortSha}
+            {t('cost.metaFooter', {
+              provider: decision.decision_provider,
+              latency: Math.round(decision.latency_ms),
+              tokens: decision.output_tokens,
+              sha: policyShortSha,
+            })}
           </p>
         </div>
 
@@ -205,17 +215,19 @@ export function CostFormulaInspector({
             <div className="flex items-center justify-between gap-2 text-[12px]">
               <span className="inline-flex items-center gap-1.5 font-medium text-ink-primary">
                 <Database className="h-3.5 w-3.5 text-signal-positiveInk" strokeWidth={1.5} />
-                <span>Etki yarıçapı (Neo4j Relate)</span>
+                <span>{t('cost.blastTitle')}</span>
               </span>
               <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                 {modelContext.blast_radius.query_ms.toFixed(2)} ms Cypher
               </span>
             </div>
             <p className="font-mono text-[12px] tabular-nums text-ink-secondary">
-              {modelContext.blast_radius.downstream_count} downstream · toplam $
-              {modelContext.blast_radius.total_blast_radius_usd_per_hr.toLocaleString('en-US')}/sa risk
+              {t('cost.blastSummary', {
+                count: modelContext.blast_radius.downstream_count,
+                usd: modelContext.blast_radius.total_blast_radius_usd_per_hr.toLocaleString('en-US'),
+              })}
               {modelContext.blast_radius.recent_rejections > 0
-                ? ` · ${modelContext.blast_radius.recent_rejections} reddedilen onarım`
+                ? t('cost.blastRejections', { count: modelContext.blast_radius.recent_rejections })
                 : ''}
             </p>
           </div>

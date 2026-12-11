@@ -14,6 +14,7 @@ export function App() {
   const { state, actions } = usePipeGuard();
   const [activeTab, setActiveTab] = useState<NavTab>('stream');
   const [policyOpen, setPolicyOpen] = useState(false);
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
 
   const selectedRecord = useMemo(
     () =>
@@ -67,19 +68,30 @@ export function App() {
   const selectedDecisionId = selectedRecord?.decision.decision_id ?? null;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-canvas text-ink-primary">
-      <SideRail activeTab={activeTab} onSelect={setActiveTab} />
+    <div
+      className="pg-shell-grid grid h-screen overflow-hidden bg-canvas text-ink-primary"
+      style={{
+        gridTemplateColumns: sidebarExpanded ? '224px minmax(0, 1fr)' : '48px minmax(0, 1fr)',
+      }}
+    >
+      <SideRail
+        activeTab={activeTab}
+        onSelect={setActiveTab}
+        expanded={sidebarExpanded}
+        onToggleExpanded={() => setSidebarExpanded((prev) => !prev)}
+      />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-col overflow-hidden">
         <TopBar
           autonomyMode={state.autonomyMode}
           wsConnected={state.wsConnected}
           onModeChange={(mode) => void actions.setAutonomy(mode)}
           onOpenPolicy={() => setPolicyOpen(true)}
+          onLocaleChange={(loc) => void actions.syncLocale(loc)}
         />
 
         {activeTab === 'stream' && (
-          <>
+          <div key="stream" className="pg-animate-view flex min-h-0 flex-1 flex-col">
             <TelemetryStrip metrics={state.metrics} autonomyMode={state.autonomyMode} />
             <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
               <DecisionLedger
@@ -106,30 +118,36 @@ export function App() {
                 onRejectPatch={(id, reason) => void actions.rejectPatch(id, reason)}
               />
             </main>
-          </>
+          </div>
         )}
 
         {activeTab === 'graph' && (
-          <RelateGraphView
-            fetchOverview={actions.fetchGraphOverview}
-            fetchModelContext={actions.fetchModelContext}
-            askGraph={actions.askGraph}
-          />
+          <div key="graph" className="pg-animate-view flex min-h-0 flex-1 flex-col">
+            <RelateGraphView
+              fetchOverview={actions.fetchGraphOverview}
+              fetchModelContext={actions.fetchModelContext}
+              askGraph={actions.askGraph}
+            />
+          </div>
         )}
 
         {activeTab === 'shadow' && (
-          <ShadowAuditView shadowReport={state.shadowReport} auditLogs={state.auditLogs} />
+          <div key="shadow" className="pg-animate-view flex min-h-0 flex-1 flex-col">
+            <ShadowAuditView shadowReport={state.shadowReport} auditLogs={state.auditLogs} />
+          </div>
         )}
 
         {activeTab === 'integrations' && (
-          <IntegrationsView
-            providers={state.providers}
-            integrations={state.integrations}
-            confidenceThreshold={state.confidenceThreshold}
-            onSwitchProvider={(id) => void actions.switchProvider(id)}
-            onSimulateCalibration={actions.simulateCalibration}
-            onSaveThreshold={(t) => void actions.setAutonomy(state.autonomyMode, t)}
-          />
+          <div key="integrations" className="pg-animate-view flex min-h-0 flex-1 flex-col">
+            <IntegrationsView
+              providers={state.providers}
+              integrations={state.integrations}
+              confidenceThreshold={state.confidenceThreshold}
+              onSwitchProvider={(id) => void actions.switchProvider(id)}
+              onSimulateCalibration={actions.simulateCalibration}
+              onSaveThreshold={(t) => void actions.setAutonomy(state.autonomyMode, t)}
+            />
+          </div>
         )}
       </div>
 

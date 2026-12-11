@@ -1,5 +1,6 @@
 import { Lock } from 'lucide-react';
 import { useState } from 'react';
+import { useI18n } from '../i18n';
 import type {
   CalibrationSimulation,
   IntegrationItem,
@@ -23,6 +24,7 @@ export function IntegrationsView({
   onSimulateCalibration,
   onSaveThreshold,
 }: IntegrationsViewProps) {
+  const { t } = useI18n();
   const [draftThreshold, setDraftThreshold] = useState(confidenceThreshold);
   const [simulation, setSimulation] = useState<CalibrationSimulation | null>(null);
 
@@ -41,22 +43,26 @@ export function IntegrationsView({
       <div className="mx-auto max-w-3xl space-y-6">
         <div className="space-y-1">
           <h1 className="text-[15px] font-semibold tracking-[-0.015em] text-ink-primary">
-            Bağlantılar ve modeller
+            {t('integrations.title')}
           </h1>
-          <p className="text-[13px] text-ink-secondary">
-            Karar katmanına yalnızca olay metadata&apos;sı gider; kaynak kod gönderilmez.
-          </p>
+          <p className="text-[13px] text-ink-secondary">{t('integrations.subtitle')}</p>
         </div>
 
         <section className="space-y-3 rounded-xl border border-line-subtle bg-surface p-5">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-[13px] font-medium text-ink-primary">Onarım modeli (RepairProvider)</h2>
+            <h2 className="text-[13px] font-medium text-ink-primary">
+              {t('integrations.repairModelTitle')}
+            </h2>
             <span className="font-mono text-[12px] text-ink-muted">
-              Karar: {providers.decision_provider}
+              {t('integrations.decisionLabel', { provider: providers.decision_provider })}
             </span>
           </div>
 
-          <div role="radiogroup" aria-label="Onarım sağlayıcısı" className="grid gap-3 sm:grid-cols-2">
+          <div
+            role="radiogroup"
+            aria-label={t('integrations.providerGroupAria')}
+            className="grid gap-3 sm:grid-cols-2"
+          >
             {(providers.available_repair_providers ?? []).map((opt) => (
               <button
                 key={opt.id}
@@ -79,9 +85,7 @@ export function IntegrationsView({
                   )}
                 </div>
                 <span className="text-[12px] text-ink-secondary">
-                  {opt.local_only_code
-                    ? 'Apache 2.0 — kaynak kod makinenizden çıkmaz'
-                    : 'OpenRouter bulut — 1M token bağlam penceresi'}
+                  {opt.local_only_code ? t('integrations.localDesc') : t('integrations.cloudDesc')}
                 </span>
               </button>
             ))}
@@ -91,7 +95,7 @@ export function IntegrationsView({
         <section className="space-y-3 rounded-xl border border-line-subtle bg-surface p-5">
           <div className="flex items-center justify-between">
             <label htmlFor="threshold-slider" className="text-[13px] font-medium text-ink-primary">
-              Güven eşiği kalibrasyonu
+              {t('integrations.calibrationTitle')}
             </label>
             <span className="font-mono text-[13px] font-medium tabular-nums text-ink-primary">
               {draftThreshold.toFixed(2)}
@@ -100,7 +104,7 @@ export function IntegrationsView({
 
           <input
             id="threshold-slider"
-            aria-label="Güven eşiği"
+            aria-label={t('integrations.thresholdAria')}
             type="range"
             min={0.7}
             max={0.99}
@@ -114,30 +118,36 @@ export function IntegrationsView({
             <div className="font-mono text-[12px] tabular-nums text-ink-secondary">
               {simulation ? (
                 <>
-                  {simulation.evaluated_decisions} karar ·{' '}
+                  {t('integrations.calibrationSummary', {
+                    decisions: simulation.evaluated_decisions,
+                  })}
                   <span className="text-signal-positiveInk">
                     {simulation.delta_auto_saved_usd >= 0 ? '+' : ''}$
                     {simulation.delta_auto_saved_usd.toFixed(2)}
-                  </span>{' '}
-                  otonom fark · {simulation.delta_manual_reviews} manuel onay farkı
+                  </span>
+                  {t('integrations.calibrationDelta', {
+                    reviews: simulation.delta_manual_reviews,
+                  })}
                 </>
               ) : (
-                'Geçmiş kararlar üzerinde eşik etkisini görmek için kaydırın.'
+                t('integrations.calibrationHint')
               )}
             </div>
 
             <button
               type="button"
               onClick={() => onSaveThreshold(draftThreshold)}
-              className="h-8 shrink-0 rounded-lg border border-line-default bg-elevated px-3 text-[13px] font-medium text-ink-primary transition-colors hover:border-line-focus"
+              className="h-8 shrink-0 rounded-lg border border-line-default bg-elevated px-3 text-[13px] font-medium text-ink-primary transition-[colors,transform] duration-150 hover:border-line-focus active:scale-[0.98]"
             >
-              Eşiği kaydet
+              {t('integrations.saveThreshold')}
             </button>
           </div>
         </section>
 
         <section className="space-y-3 rounded-xl border border-line-subtle bg-surface p-5">
-          <h2 className="text-[13px] font-medium text-ink-primary">Orkestratör bağlantıları</h2>
+          <h2 className="text-[13px] font-medium text-ink-primary">
+            {t('integrations.orchestratorsTitle')}
+          </h2>
 
           <div className="divide-y divide-line-subtle rounded-lg border border-line-subtle bg-code">
             {integrations.map((item) => (

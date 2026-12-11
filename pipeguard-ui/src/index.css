@@ -11,3 +11,97 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+@keyframes pg-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pg-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pg-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pg-label-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.pg-shell-grid {
+  transition: grid-template-columns 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.pg-animate-view {
+  animation: pg-fade-up 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.pg-animate-bar {
+  animation: pg-fade-up 150ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.pg-animate-drawer {
+  animation: pg-drawer-in 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.pg-animate-backdrop {
+  animation: pg-backdrop-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.pg-animate-label {
+  animation: pg-label-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.pg-svg-edge {
+  transition: stroke 180ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.pg-svg-node {
+  transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.pg-svg-rect {
+  transition: stroke 180ms cubic-bezier(0.2, 0, 0, 1), fill 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-shell-grid,
+  .pg-svg-edge,
+  .pg-svg-node,
+  .pg-svg-rect {
+    transition: none;
+  }
+  .pg-animate-view,
+  .pg-animate-bar,
+  .pg-animate-drawer,
+  .pg-animate-backdrop,
+  .pg-animate-label {
+    animation: none;
+  }
+}

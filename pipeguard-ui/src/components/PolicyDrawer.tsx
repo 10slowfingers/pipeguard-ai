@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
+import { useI18n } from '../i18n';
 import type { PolicyPreviewResponse, PolicyProposal } from '../types/pipeguard';
 
 interface PolicyDrawerProps {
@@ -11,8 +12,6 @@ interface PolicyDrawerProps {
   onMerge: (policyId: string) => void;
 }
 
-const EXAMPLE_RULE = 'Hafta sonları finans tabloları hariç sunucu büyütme';
-
 export function PolicyDrawer({
   open,
   policies,
@@ -21,12 +20,15 @@ export function PolicyDrawer({
   onCreate,
   onMerge,
 }: PolicyDrawerProps) {
+  const { t } = useI18n();
   const [ruleText, setRuleText] = useState('');
   const [preview, setPreview] = useState<PolicyPreviewResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!open) return null;
+
+  const exampleRule = t('policy.exampleRule');
 
   const handlePreview = async () => {
     if (!ruleText.trim()) return;
@@ -36,7 +38,7 @@ export function PolicyDrawer({
       const res = await onPreview(ruleText.trim());
       setPreview(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Kural derlenemedi');
+      setError(err instanceof Error ? err.message : t('policy.compileError'));
     } finally {
       setLoading(false);
     }
@@ -51,7 +53,7 @@ export function PolicyDrawer({
       setRuleText('');
       setPreview(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Politika PR oluşturulamadı');
+      setError(err instanceof Error ? err.message : t('policy.createError'));
     } finally {
       setLoading(false);
     }
@@ -60,17 +62,17 @@ export function PolicyDrawer({
   return (
     <div
       role="dialog"
-      aria-label="YAML politika kuralı"
-      className="fixed inset-0 z-40 flex justify-end bg-canvas/70"
+      aria-label={t('policy.title')}
+      className="pg-animate-backdrop fixed inset-0 z-40 flex justify-end bg-canvas/70"
     >
-      <div className="flex h-full w-full max-w-[520px] flex-col border-l border-line-default bg-elevated">
+      <div className="pg-animate-drawer flex h-full w-full max-w-[520px] flex-col border-l border-line-default bg-elevated">
         <div className="flex h-[52px] shrink-0 items-center justify-between border-b border-line-subtle px-6">
           <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink-primary">
-            YAML politika kuralı
+            {t('policy.title')}
           </h2>
           <button
             type="button"
-            aria-label="Kapat"
+            aria-label={t('policy.close')}
             onClick={onClose}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface hover:text-ink-primary"
           >
@@ -81,26 +83,26 @@ export function PolicyDrawer({
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
           <div className="space-y-2">
             <label htmlFor="nl-policy-input" className="block text-[13px] text-ink-secondary">
-              Doğal dil kuralı
+              {t('policy.nlLabel')}
             </label>
             <textarea
               id="nl-policy-input"
-              aria-label="Doğal dil kuralı"
+              aria-label={t('policy.nlLabel')}
               rows={3}
               value={ruleText}
               onChange={(e) => {
                 setRuleText(e.target.value);
                 setPreview(null);
               }}
-              placeholder={EXAMPLE_RULE}
+              placeholder={exampleRule}
               className="w-full rounded-lg border border-line-default bg-surface px-3 py-2.5 text-[13px] text-ink-primary placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
             />
             <button
               type="button"
-              onClick={() => setRuleText(EXAMPLE_RULE)}
+              onClick={() => setRuleText(exampleRule)}
               className="text-[12px] text-ink-muted transition-colors hover:text-ink-secondary"
             >
-              Örnek: {EXAMPLE_RULE}
+              {t('policy.examplePrefix', { rule: exampleRule })}
             </button>
           </div>
 
@@ -109,9 +111,9 @@ export function PolicyDrawer({
               type="button"
               disabled={loading || !ruleText.trim()}
               onClick={handlePreview}
-              className="h-8 rounded-lg border border-line-default bg-surface px-3 text-[13px] font-medium text-ink-primary transition-colors hover:border-line-focus disabled:opacity-50"
+              className="h-8 rounded-lg border border-line-default bg-surface px-3 text-[13px] font-medium text-ink-primary transition-[colors,transform] duration-150 hover:border-line-focus active:scale-[0.98] disabled:opacity-50"
             >
-              YAML ve etkiyi önizle
+              {t('policy.previewBtn')}
             </button>
 
             {preview && (
@@ -119,9 +121,9 @@ export function PolicyDrawer({
                 type="button"
                 disabled={loading}
                 onClick={handleCreate}
-                className="h-8 rounded-lg bg-signal-positive px-3.5 text-[13px] font-medium text-canvas transition-colors hover:bg-signal-positiveInk disabled:opacity-50"
+                className="h-8 rounded-lg bg-signal-positive px-3.5 text-[13px] font-medium text-canvas transition-[colors,transform] duration-150 hover:bg-signal-positiveInk active:scale-[0.98] disabled:opacity-50"
               >
-                YAML PR oluştur
+                {t('policy.createPrBtn')}
               </button>
             )}
           </div>
@@ -129,17 +131,17 @@ export function PolicyDrawer({
           {error && <p className="text-[12px] text-signal-dangerInk">{error}</p>}
 
           {preview && (
-            <div className="space-y-3">
+            <div className="pg-animate-bar space-y-3">
               <div className="rounded-lg border border-signal-positive/30 bg-signal-positive/10 px-3 py-2.5 text-[12px] text-ink-primary">
-                Son {preview.impact_preview.evaluated_events} olayda{' '}
+                {t('policy.impactPrefix', { evaluated: preview.impact_preview.evaluated_events })}
                 <span className="font-medium">
-                  {preview.impact_preview.affected_events} görev etkilenirdi
+                  {t('policy.impactAffected', { affected: preview.impact_preview.affected_events })}
                 </span>
                 {' · '}
                 <span className="font-mono font-medium tabular-nums text-signal-positiveInk">
                   +${preview.impact_preview.projected_extra_savings_usd.toFixed(2)}
-                </span>{' '}
-                ek tasarruf
+                </span>
+                {t('policy.impactExtraSavings')}
               </div>
 
               <pre className="overflow-x-auto rounded-lg border border-line-subtle bg-code p-3 font-mono text-[12px] leading-[19px] text-ink-secondary">
@@ -149,9 +151,9 @@ export function PolicyDrawer({
           )}
 
           <div className="space-y-2 border-t border-line-subtle pt-5">
-            <h3 className="text-[13px] font-medium text-ink-primary">Politika PR kuyruğu</h3>
+            <h3 className="text-[13px] font-medium text-ink-primary">{t('policy.queueTitle')}</h3>
             {policies.length === 0 ? (
-              <p className="text-[12px] text-ink-muted">Henüz politika önerisi yok.</p>
+              <p className="text-[12px] text-ink-muted">{t('policy.emptyQueue')}</p>
             ) : (
               <div className="divide-y divide-line-subtle rounded-lg border border-line-subtle bg-surface">
                 {policies.map((pol) => (
@@ -164,7 +166,9 @@ export function PolicyDrawer({
                         {pol.natural_language_rule}
                       </p>
                       <p className="font-mono text-[11px] text-ink-muted">
-                        {pol.git_status === 'MERGED' ? 'Aktif (birleştirildi)' : 'Birleştirme bekliyor'}
+                        {pol.git_status === 'MERGED'
+                          ? t('policy.statusMerged')
+                          : t('policy.statusPending')}
                       </p>
                     </div>
                     {pol.git_status === 'PENDING_MERGE' && (
@@ -173,7 +177,7 @@ export function PolicyDrawer({
                         onClick={() => onMerge(pol.policy_id)}
                         className="h-7 shrink-0 rounded-md border border-line-default bg-elevated px-2.5 text-[12px] font-medium text-ink-primary transition-colors hover:border-line-focus"
                       >
-                        Birleştir
+                        {t('policy.mergeBtn')}
                       </button>
                     )}
                   </div>

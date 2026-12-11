@@ -505,6 +505,17 @@ export function usePipeGuard() {
     });
   }, []);
 
+  const syncLocale = useCallback(async (locale: 'en' | 'tr') => {
+    try {
+      await apiJson<{ locale: string }>('/api/v1/locale', {
+        method: 'PUT',
+        body: JSON.stringify({ locale }),
+      });
+    } catch {
+      // UI language change stays active even if offline
+    }
+  }, []);
+
   return {
     state,
     actions: {
@@ -526,6 +537,7 @@ export function usePipeGuard() {
       fetchGraphOverview,
       fetchModelContext,
       askGraph,
+      syncLocale,
     },
   };
 }

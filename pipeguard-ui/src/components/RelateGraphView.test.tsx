@@ -147,29 +147,29 @@ describe('RelateGraphView and RepairDiffInspector memory flow', () => {
       />,
     );
 
-    expect(await screen.findByText('Bağlı bağlam grafı (Neo4j Relate)')).toBeInTheDocument();
+    expect(await screen.findByText('Connected context graph (Neo4j Relate)')).toBeInTheDocument();
     expect(screen.getByText('/workspace/relate_store')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /stg_orders/ }));
     await waitFor(() => expect(fetchContext).toHaveBeenCalledWith('stg_orders'));
     expect(await screen.findByText('Cypher 1.05 ms')).toBeInTheDocument();
-    expect(screen.getByText('(1 adım)')).toBeInTheDocument();
+    expect(screen.getByText('(1 hop)')).toBeInTheDocument();
 
-    const topologySvg = screen.getByRole('img', { name: 'Neo4j Relate veri soyu grafı' });
+    const topologySvg = screen.getByRole('img', { name: 'Neo4j Relate data lineage graph' });
     expect(topologySvg.querySelectorAll('path[data-edge]').length).toBe(2);
     expect(
       topologySvg.querySelector('path[data-edge="stg_orders->fraud_features"]')?.getAttribute('data-highlighted'),
     ).toBe('true');
 
-    const chainSvg = screen.getByRole('img', { name: 'Neo4j Relate bağlı bağlam şeması' });
+    const chainSvg = screen.getByRole('img', { name: 'Neo4j Relate connected context diagram' });
     expect(chainSvg).toBeInTheDocument();
     expect(chainSvg.textContent).toContain(':REVIEWED');
     expect(chainSvg.textContent).toContain(':MODIFIES');
     expect(chainSvg.textContent).toContain(':GOVERNS');
     expect(chainSvg.textContent).toContain(':FEEDS');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reddedilen onarım dersleri' }));
-    await waitFor(() => expect(askGraph).toHaveBeenCalledWith('Reddedilen onarım dersleri', 'rejected_lessons'));
+    fireEvent.click(screen.getByRole('button', { name: 'Rejected repair lessons' }));
+    await waitFor(() => expect(askGraph).toHaveBeenCalledWith('Rejected repair lessons', 'rejected_lessons'));
     expect(await screen.findByText('avg_margin_pct kolonunu silme')).toBeInTheDocument();
   });
 
@@ -185,14 +185,14 @@ describe('RelateGraphView and RepairDiffInspector memory flow', () => {
       />,
     );
 
-    expect(screen.getByText(/Relate hafızasından bağlandı/)).toBeInTheDocument();
+    expect(screen.getByText(/Recalled from Relate memory/)).toBeInTheDocument();
     expect(screen.getByText(/avg_margin_pct kolonunu silme, CFO dashboard bekliyor/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reddet' }));
-    const input = screen.getByPlaceholderText(/Neden reddediyorsunuz/i);
-    fireEvent.change(input, { target: { value: 'Kolon adını değiştirme' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Kaydet ve reddet' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    const input = screen.getByPlaceholderText(/Why are you rejecting/i);
+    fireEvent.change(input, { target: { value: 'Do not rename columns' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save & reject' }));
 
-    expect(onReject).toHaveBeenCalledWith('patch-mem-1', 'Kolon adını değiştirme');
+    expect(onReject).toHaveBeenCalledWith('patch-mem-1', 'Do not rename columns');
   });
 });

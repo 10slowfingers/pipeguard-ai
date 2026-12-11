@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { I18nProvider } from './i18n';
 
 function mockApiFetch(overrides: Record<string, unknown> = {}) {
   const defaults: Record<string, unknown> = {
@@ -121,6 +122,7 @@ function mockApiFetch(overrides: Record<string, unknown> = {}) {
       },
       total_query_ms: 0.83,
     },
+    '/api/v1/locale': { locale: 'en' },
     ...overrides,
   };
 
@@ -136,47 +138,74 @@ function mockApiFetch(overrides: Record<string, unknown> = {}) {
 
 describe('App Control Tower integration', () => {
   beforeEach(() => {
+    window.localStorage?.clear?.();
     vi.stubGlobal('WebSocket', undefined);
     vi.stubGlobal('fetch', mockApiFetch());
   });
 
   afterEach(() => {
+    window.localStorage?.clear?.();
     vi.unstubAllGlobals();
   });
 
-  it('hydrates telemetry, navigates all 4 views and toggles PolicyDrawer via P and Escape', async () => {
-    render(<App />);
+  it('hydrates telemetry in EN, navigates all 4 views, switches to TR and toggles PolicyDrawer', async () => {
+    const fetchMock = mockApiFetch();
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <I18nProvider defaultLocale="en">
+        <App />
+      </I18nProvider>,
+    );
 
     expect(await screen.findByText('$42.50')).toBeInTheDocument();
     expect(screen.getByText('PipeGuard')).toBeInTheDocument();
     expect(screen.getByText('pip install pipeguard-airflow')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bağlı graf' }));
-    expect(await screen.findByText('Bağlı bağlam grafı (Neo4j Relate)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Connected graph' }));
+    expect(await screen.findByText('Connected context graph (Neo4j Relate)')).toBeInTheDocument();
     expect(await screen.findByText('Cypher 0.83 ms')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Gölge ve denetim' }));
-    expect(screen.getByText('Gölge mod raporu ve denetim günlüğü')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Shadow & audit' }));
+    expect(screen.getByText('Shadow mode report & audit log')).toBeInTheDocument();
     expect(screen.getByText('$185.00')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bağlantılar ve modeller' }));
-    expect(screen.getByText('Onarım modeli (RepairProvider)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Integrations & models' }));
+    expect(screen.getByText('Repair model (RepairProvider)')).toBeInTheDocument();
     expect(screen.getByText('local:muse-glimmer')).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'p' });
-    expect(screen.getByRole('dialog', { name: 'YAML politika kuralı' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'YAML policy rule' })).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'YAML politika kuralı' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'YAML policy rule' })).not.toBeInTheDocument();
+
+    // Switch live from EN -> TR and verify backend locale sync
+    fireEvent.click(screen.getByRole('radio', { name: 'TR' }));
+    expect(screen.getByText('Onarım modeli (RepairProvider)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yeni kural' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/locale',
+        expect.objectContaining({
+          method: 'PUT',
+          body: JSON.stringify({ locale: 'tr' }),
+        }),
+      ),
+    );
   });
 
   it('keeps default providers intact if /api/v1/providers returns a partial payload', async () => {
     vi.stubGlobal('fetch', mockApiFetch({ '/api/v1/providers': { unexpected: true } }));
 
-    render(<App />);
+    render(
+      <I18nProvider defaultLocale="en">
+        <App />
+      </I18nProvider>,
+    );
     await waitFor(() => expect(screen.getByText('$42.50')).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bağlantılar ve modeller' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Integrations & models' }));
     expect(screen.getByText('local:muse-glimmer')).toBeInTheDocument();
   });
 });

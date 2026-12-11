@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useI18n } from '../i18n';
 import type {
   AutonomyMode,
   CodeRepairPatch,
@@ -36,6 +37,7 @@ export function EventInspector({
   onOpenPR,
   onRejectPatch,
 }: EventInspectorProps) {
+  const { t } = useI18n();
   const [lineage, setLineage] = useState<LineageGraph | null>(null);
   const [modelContext, setModelContext] = useState<RelateModelContext | null>(null);
   const modelName = record?.event.dbt_model ?? null;
@@ -73,7 +75,7 @@ export function EventInspector({
   if (!record) {
     return (
       <aside className="flex w-[46%] shrink-0 items-center justify-center bg-surface p-6 text-[13px] text-ink-muted">
-        Maliyet denklemini veya test edilmiş kod farkını görmek için soldan bir karar seçin.
+        {t('inspector.empty')}
       </aside>
     );
   }

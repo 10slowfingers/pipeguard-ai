@@ -1,5 +1,6 @@
 import { AlertTriangle, Check, Database, Download, ExternalLink, Lock, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useI18n } from '../i18n';
 import type { AutonomyMode, CodeRepairPatch, LineageGraph } from '../types/pipeguard';
 import { LineageBreadcrumb } from './LineageBreadcrumb';
 
@@ -22,6 +23,7 @@ export function RepairDiffInspector({
   onOpenPR,
   onReject,
 }: RepairDiffInspectorProps) {
+  const { t } = useI18n();
   const [rejecting, setRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
 
@@ -35,15 +37,15 @@ export function RepairDiffInspector({
     return (
       <div className="flex min-h-0 flex-1 flex-col justify-center bg-surface p-6">
         <div className="space-y-3">
-          <p className="text-[14px] font-medium text-ink-primary">Onarım yaması hazırlanıyor</p>
+          <p className="text-[14px] font-medium text-ink-primary">{t('repair.preparingTitle')}</p>
           <ol className="space-y-2 font-mono text-[12px] text-ink-secondary">
             <li className={step1Done ? 'text-signal-positiveInk' : 'text-ink-primary'}>
-              1. Yama üretiliyor (RepairProvider)
+              {t('repair.step1')}
             </li>
             <li className={stage === 'VERIFYING' ? 'text-ink-primary' : 'text-ink-muted'}>
-              2. İzole sandbox içinde dbt build doğrulanıyor
+              {t('repair.step2')}
             </li>
-            <li className="text-ink-muted">3. Satır ve kolon farkı kontrol ediliyor</li>
+            <li className="text-ink-muted">{t('repair.step3')}</li>
           </ol>
         </div>
       </div>
@@ -87,15 +89,17 @@ export function RepairDiffInspector({
             <Check className="mt-0.5 h-4 w-4 shrink-0 text-signal-positiveInk" strokeWidth={1.5} />
             <div className="space-y-0.5 font-mono text-[12px] tabular-nums">
               <p className="font-medium text-signal-positiveInk">
-                {patch.sandbox_verification.command} geçti
+                {patch.sandbox_verification.command} {t('repair.passedSuffix')}
               </p>
               <p className="text-ink-secondary">
-                {patch.sandbox_verification.dbt_models_passed} model ·{' '}
-                {patch.sandbox_verification.dbt_tests_passed} test ·{' '}
-                {Math.round(patch.sandbox_verification.execution_ms)} ms · satır farkı{' '}
-                {patch.sandbox_verification.row_count_before.toLocaleString('en-US')} →{' '}
-                {patch.sandbox_verification.row_count_after.toLocaleString('en-US')} (
-                {patch.sandbox_verification.row_diff_pct.toFixed(1)}%)
+                {t('repair.verifiedStats', {
+                  models: patch.sandbox_verification.dbt_models_passed,
+                  tests: patch.sandbox_verification.dbt_tests_passed,
+                  ms: Math.round(patch.sandbox_verification.execution_ms),
+                  before: patch.sandbox_verification.row_count_before.toLocaleString('en-US'),
+                  after: patch.sandbox_verification.row_count_after.toLocaleString('en-US'),
+                  pct: patch.sandbox_verification.row_diff_pct.toFixed(1),
+                })}
               </p>
             </div>
           </div>
@@ -103,9 +107,7 @@ export function RepairDiffInspector({
           <div className="flex items-start gap-2.5 rounded-lg border border-signal-danger/35 bg-signal-danger/10 px-3 py-2.5">
             <X className="mt-0.5 h-4 w-4 shrink-0 text-signal-dangerInk" strokeWidth={1.5} />
             <div className="space-y-1 text-[12px]">
-              <p className="font-medium text-signal-dangerInk">
-                dbt build başarısız — PR açılmadı, insana devredildi
-              </p>
+              <p className="font-medium text-signal-dangerInk">{t('repair.failedTitle')}</p>
               {patch.sandbox_verification.error_message && (
                 <p className="font-mono text-ink-secondary">
                   {patch.sandbox_verification.error_message}
@@ -147,12 +149,12 @@ export function RepairDiffInspector({
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="inline-flex items-center gap-1.5 text-[12px] font-medium text-signal-positiveInk">
                 <Database className="h-3.5 w-3.5" strokeWidth={1.5} />
-                <span>Relate hafızasından bağlandı</span>
+                <span>{t('repair.memoryTitle')}</span>
               </h3>
               <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                 {graphMemory.query_ms.toFixed(2)} ms Cypher
                 {graphMemory.verified_repairs_count > 0
-                  ? ` · ${graphMemory.verified_repairs_count} doğrulanmış yama`
+                  ? t('repair.verifiedPatchesCount', { count: graphMemory.verified_repairs_count })
                   : ''}
               </span>
             </div>
@@ -176,7 +178,7 @@ export function RepairDiffInspector({
 
         <section className="space-y-2 border-t border-line-subtle pt-4">
           <div className="flex items-baseline justify-between gap-3">
-            <h3 className="text-[12px] font-medium text-ink-muted">Değişiklik gerekçesi</h3>
+            <h3 className="text-[12px] font-medium text-ink-muted">{t('repair.rationaleTitle')}</h3>
             <span className="font-mono text-[11px] tabular-nums text-ink-muted">
               {patch.repair_provider} · {Math.round(patch.generation_latency_ms).toLocaleString('en-US')} ms
             </span>
@@ -202,7 +204,7 @@ export function RepairDiffInspector({
 
         {patch.sandbox_verification.output_columns.length > 0 && (
           <section className="space-y-2">
-            <h3 className="text-[12px] font-medium text-ink-muted">Çıktı kolonları</h3>
+            <h3 className="text-[12px] font-medium text-ink-muted">{t('repair.outputColumns')}</h3>
             <div className="flex flex-wrap gap-1.5">
               {patch.sandbox_verification.output_columns.map((col) => (
                 <span
@@ -230,13 +232,13 @@ export function RepairDiffInspector({
             setRejecting(false);
             setRejectReason('');
           }}
-          className="flex shrink-0 items-center gap-2 border-t border-line-subtle bg-code px-5 py-2.5"
+          className="pg-animate-bar flex shrink-0 items-center gap-2 border-t border-line-subtle bg-code px-5 py-2.5"
         >
           <input
             type="text"
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
-            placeholder="Neden reddediyorsunuz? (Relate hafızasına kaydedilir)"
+            placeholder={t('repair.rejectPlaceholder')}
             className="h-8 min-w-0 flex-1 rounded-lg border border-line-default bg-surface px-3 text-[12px] text-ink-primary placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
           />
           <button
@@ -247,20 +249,20 @@ export function RepairDiffInspector({
             }}
             className="h-8 shrink-0 rounded-lg border border-line-default px-2.5 text-[12px] text-ink-secondary transition-colors hover:border-line-focus hover:text-ink-primary"
           >
-            İptal
+            {t('repair.cancel')}
           </button>
           <button
             type="submit"
-            className="h-8 shrink-0 rounded-lg border border-signal-danger/40 bg-signal-danger/15 px-3 text-[12px] font-medium text-signal-dangerInk transition-colors hover:bg-signal-danger/25"
+            className="h-8 shrink-0 rounded-lg border border-signal-danger/40 bg-signal-danger/15 px-3 text-[12px] font-medium text-signal-dangerInk transition-[colors,transform] duration-150 hover:bg-signal-danger/25 active:scale-[0.98]"
           >
-            Kaydet ve reddet
+            {t('repair.saveAndReject')}
           </button>
         </form>
       )}
 
       <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-t border-line-subtle bg-surface px-5">
         <span className="truncate text-[12px] text-ink-muted">
-          Production&apos;a otomatik birleştirme kapalı
+          {t('repair.noAutoMerge')}
           {patch.pr_branch ? ` · ${patch.pr_branch}` : ''}
         </span>
 
@@ -273,7 +275,7 @@ export function RepairDiffInspector({
                 rel="noreferrer"
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-default bg-elevated px-3 text-[13px] font-medium text-ink-primary transition-colors hover:border-line-focus"
               >
-                <span>GitHub PR aç</span>
+                <span>{t('repair.openGithubPr')}</span>
                 <ExternalLink className="h-3.5 w-3.5 text-ink-secondary" strokeWidth={1.5} />
               </a>
             ) : (
@@ -282,30 +284,30 @@ export function RepairDiffInspector({
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-default bg-elevated px-3 text-[13px] font-medium text-ink-primary transition-colors hover:border-line-focus"
               >
                 <Download className="h-3.5 w-3.5 text-ink-secondary" strokeWidth={1.5} />
-                <span>.patch indir</span>
+                <span>{t('repair.downloadPatch')}</span>
               </a>
             )
           ) : patch.status === 'REJECTED' ? (
-            <span className="text-[12px] text-ink-muted">Reddedildi · Relate hafızasına işlendi</span>
+            <span className="text-[12px] text-ink-muted">{t('repair.rejectedSaved')}</span>
           ) : !escalated && !isShadow && patch.status === 'PR_READY' ? (
             <>
               <button
                 type="button"
                 onClick={() => setRejecting(true)}
-                className="h-8 rounded-lg border border-line-default px-3 text-[13px] text-ink-secondary transition-colors hover:border-line-focus hover:text-ink-primary"
+                className="h-8 rounded-lg border border-line-default px-3 text-[13px] text-ink-secondary transition-[colors,transform] duration-150 hover:border-line-focus hover:text-ink-primary active:scale-[0.98]"
               >
-                Reddet
+                {t('cost.reject')}
               </button>
               <button
                 type="button"
                 onClick={() => onOpenPR(patch.patch_id)}
-                className="h-8 rounded-lg bg-signal-positive px-3.5 text-[13px] font-medium text-canvas transition-colors hover:bg-signal-positiveInk"
+                className="h-8 rounded-lg bg-signal-positive px-3.5 text-[13px] font-medium text-canvas transition-[colors,transform] duration-150 hover:bg-signal-positiveInk active:scale-[0.98]"
               >
-                Test edilmiş PR aç
+                {t('repair.openVerifiedPr')}
               </button>
             </>
           ) : isShadow && !escalated ? (
-            <span className="text-[12px] text-ink-muted">Gölge modda PR kapalı</span>
+            <span className="text-[12px] text-ink-muted">{t('repair.shadowPrDisabled')}</span>
           ) : null}
         </div>
       </div>

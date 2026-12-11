@@ -167,13 +167,13 @@ describe('CostFormulaInspector', () => {
       />,
     );
 
-    expect(screen.getByText('Maliyet denklemi')).toBeInTheDocument();
+    expect(screen.getByText('Cost equation')).toBeInTheDocument();
     expect(screen.getByText('$74.00')).toBeInTheDocument();
     expect(screen.getByText('$1,562.00')).toBeInTheDocument();
-    expect(screen.getByText('SLA sınırı')).toBeInTheDocument();
+    expect(screen.getByText('SLA limit')).toBeInTheDocument();
     expect(screen.getByText('stg_orders')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Onayla' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(onApprove).toHaveBeenCalledWith('dec-fraud');
   });
 
@@ -214,9 +214,9 @@ describe('CostFormulaInspector', () => {
       />,
     );
 
-    expect(screen.getByText('Etki yarıçapı (Neo4j Relate)')).toBeInTheDocument();
+    expect(screen.getByText('Blast radius (Neo4j Relate)')).toBeInTheDocument();
     expect(screen.getByText('0.61 ms Cypher')).toBeInTheDocument();
-    expect(screen.getByText(/2 downstream · toplam \$7,500\/sa risk · 1 reddedilen onarım/)).toBeInTheDocument();
+    expect(screen.getByText(/2 downstream · total \$7,500\/hr risk · 1 rejected repairs/)).toBeInTheDocument();
   });
 });
 
@@ -234,14 +234,14 @@ describe('RepairDiffInspector', () => {
     );
 
     expect(screen.getByText(/dbt build --select fct_revenue\+/)).toBeInTheDocument();
-    expect(screen.getByText(/3 model · 4 test/)).toBeInTheDocument();
-    expect(screen.getByText('Değişiklik gerekçesi')).toBeInTheDocument();
+    expect(screen.getByText(/3 models · 4 tests/)).toBeInTheDocument();
+    expect(screen.getByText('Repair rationale')).toBeInTheDocument();
     expect(screen.getByText('Fix gross_amount_usd reference')).toBeInTheDocument();
     expect(screen.getByText('order_date')).toBeInTheDocument();
     expect(screen.getByText('total_revenue')).toBeInTheDocument();
-    expect(screen.getByText(/otomatik birleştirme kapalı/i)).toBeInTheDocument();
+    expect(screen.getByText(/auto-merge disabled/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Test edilmiş PR aç' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open verified PR' }));
     expect(onOpenPR).toHaveBeenCalledWith('patch-ok');
   });
 
@@ -293,8 +293,8 @@ describe('RepairDiffInspector', () => {
       />,
     );
 
-    expect(screen.getByText(/PR açılmadı, insana devredildi/i)).toBeInTheDocument();
+    expect(screen.getByText(/PR blocked, escalated to human/i)).toBeInTheDocument();
     expect(screen.getByText(/not_null_fct_revenue_total_revenue/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Test edilmiş PR aç' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open verified PR' })).not.toBeInTheDocument();
   });
 });

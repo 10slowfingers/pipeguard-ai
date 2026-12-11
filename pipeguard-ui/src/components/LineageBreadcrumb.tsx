@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { LineageGraph } from '../types/pipeguard';
 
 interface LineageBreadcrumbProps {
@@ -7,16 +8,17 @@ interface LineageBreadcrumbProps {
 }
 
 export function LineageBreadcrumb({ lineage, activeModel }: LineageBreadcrumbProps) {
+  const { t } = useI18n();
+
   if (!lineage || lineage.nodes.length === 0) {
     return (
       <div className="space-y-2">
-        <h3 className="text-[12px] font-medium text-ink-muted">Veri soyu (manifest.json)</h3>
-        <p className="text-[12px] text-ink-muted">Bu görev için lineage kaydı bulunmuyor.</p>
+        <h3 className="text-[12px] font-medium text-ink-muted">{t('lineage.title')}</h3>
+        <p className="text-[12px] text-ink-muted">{t('lineage.empty')}</p>
       </div>
     );
   }
 
-  // Order upstream -> target -> downstream using simple edge in-degree sort
   const inDegree = new Map<string, number>();
   for (const n of lineage.nodes) inDegree.set(n.id, 0);
   for (const e of lineage.edges) {
@@ -28,7 +30,7 @@ export function LineageBreadcrumb({ lineage, activeModel }: LineageBreadcrumbPro
 
   return (
     <div className="space-y-2">
-      <h3 className="text-[12px] font-medium text-ink-muted">Veri soyu (manifest.json)</h3>
+      <h3 className="text-[12px] font-medium text-ink-muted">{t('lineage.title')}</h3>
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line-subtle bg-code px-3 py-2.5">
         {ordered.map((node, idx) => {
           const isCurrent = node.id === activeModel;

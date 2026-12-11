@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useI18n } from '../i18n';
 import type { RelateGraphNode, RelateModelContext } from '../types/pipeguard';
 
 interface RelateTopologyGraphProps {
@@ -21,7 +22,6 @@ const VIEW_W = 704;
 const NODE_W = 192;
 const NODE_H = 48;
 const COL_X = [16, 256, 496] as const;
-const COL_LABELS = ['Kaynaklar', 'Ara modeller (Staging)', 'Mart tabloları'] as const;
 const HEADER_H = 36;
 const ROW_STEP = 56;
 const GROUP_GAP = 16;
@@ -127,6 +127,7 @@ export function RelateTopologyGraph({
   feedbackModels,
   onSelectModel,
 }: RelateTopologyGraphProps) {
+  const { t } = useI18n();
   const { positioned, height } = useMemo(() => buildLayeredLayout(nodes, edges), [nodes, edges]);
 
   const upstreamOfSelected = useMemo(() => {
@@ -141,18 +142,20 @@ export function RelateTopologyGraph({
   if (nodes.length === 0) {
     return (
       <p className="rounded-lg border border-line-subtle bg-code px-4 py-6 text-center text-[12px] text-ink-muted">
-        Relate grafında henüz senkronize edilmiş dbt modeli yok.
+        {t('graph.emptyModels')}
       </p>
     );
   }
 
   const validEdges = edges.filter((e) => positioned.has(e.source) && positioned.has(e.target));
+  const colLabels = [t('graph.colSources'), t('graph.colStaging'), t('graph.colMarts')] as const;
+  const perHour = t('cost.perHour');
 
   return (
     <div className="max-h-[560px] overflow-y-auto rounded-lg border border-line-subtle bg-code">
       <svg
         role="img"
-        aria-label="Neo4j Relate veri soyu grafı"
+        aria-label={t('graph.svgTopologyAria')}
         viewBox={`0 0 ${VIEW_W} ${height}`}
         className="block h-auto w-full select-none"
       >
@@ -192,12 +195,10 @@ export function RelateTopologyGraph({
           </marker>
         </defs>
 
-        {/* Subtle vertical column lane dividers */}
         <line x1="232" y1="8" x2="232" y2={height - 8} stroke="#1F1F23" strokeDasharray="3 4" />
         <line x1="472" y1="8" x2="472" y2={height - 8} stroke="#1F1F23" strokeDasharray="3 4" />
 
-        {/* Column headers */}
-        {COL_LABELS.map((label, idx) => (
+        {colLabels.map((label, idx) => (
           <text
             key={label}
             x={COL_X[idx] + 2}
@@ -211,7 +212,6 @@ export function RelateTopologyGraph({
           </text>
         ))}
 
-        {/* FEEDS edges (render non-highlighted first, highlighted on top) */}
         {validEdges
           .map((edge) => {
             const src = positioned.get(edge.source)!;
@@ -253,12 +253,11 @@ export function RelateTopologyGraph({
                 strokeWidth={strokeWidth}
                 opacity={opacity}
                 markerEnd={markerEnd}
-                className="transition-opacity duration-150"
+                className="pg-svg-edge"
               />
             );
           })}
 
-        {/* Model nodes */}
         {Array.from(positioned.values()).map(({ node, x, y }) => {
           const isSelected = selectedModel === node.id;
           const isDownstream = blastRadiusModels.has(node.id);
@@ -281,7 +280,7 @@ export function RelateTopologyGraph({
               key={node.id}
               role="button"
               tabIndex={0}
-              aria-label={`${node.id} ${node.tier} $${node.breach_cost_per_hour.toLocaleString('en-US')}/sa`}
+              aria-label={`${node.id} ${node.tier} $${node.breach_cost_per_hour.toLocaleString('en-US')}${perHour}`}
               onClick={() => onSelectModel(node.id)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -289,11 +288,11 @@ export function RelateTopologyGraph({
                   onSelectModel(node.id);
                 }
               }}
-              className="cursor-pointer transition-opacity duration-150 focus:outline-none"
+              className="pg-svg-node cursor-pointer focus:outline-none"
               opacity={dimmed ? 0.48 : 1}
             >
               <title>
-                {`${node.id} (${node.node_type}) · ${node.tier} · $${node.breach_cost_per_hour.toLocaleString('en-US')}/sa`}
+                {`${node.id} (${node.node_type}) · ${node.tier} · $${node.breach_cost_per_hour.toLocaleString('en-US')}${perHour}`}
               </title>
               <rect
                 x={x}
@@ -304,6 +303,7 @@ export function RelateTopologyGraph({
                 fill={fill}
                 stroke={stroke}
                 strokeWidth={strokeWidth}
+                className="pg-svg-rect"
               />
               {(isSelected || isDownstream) && (
                 <rect
@@ -332,11 +332,11 @@ export function RelateTopologyGraph({
                 fontSize="10.5"
                 fontFamily="JetBrains Mono, ui-monospace, monospace"
               >
-                {`${node.tier} · $${node.breach_cost_per_hour.toLocaleString('en-US')}/sa`}
+                {`${node.tier} · $${node.breach_cost_per_hour.toLocaleString('en-US')}${perHour}`}
               </text>
               {hasFeedback && (
                 <circle cx={x + NODE_W - 10} cy={y + 11} r={3.5} fill="#E5A00D">
-                  <title>Relate hafızasında operatör geri bildirimi kayıtlı</title>
+                  <title>{t('graph.feedbackTooltip')}</title>
                 </circle>
               )}
             </g>
@@ -352,12 +352,14 @@ interface RelateContextChainProps {
 }
 
 export function RelateContextChain({ context }: RelateContextChainProps) {
+  const { t } = useI18n();
   const feedbackCount = context.repair_memory.operator_feedback.length;
   const verifiedCount = context.repair_memory.verified_repairs.length;
   const patchCount = Math.max(verifiedCount, feedbackCount);
   const policyCount = context.policies.length;
   const downstreamCount = context.blast_radius.downstream_count;
   const exposureUsd = context.blast_radius.total_blast_radius_usd_per_hr;
+  const perHour = t('cost.perHour');
 
   const hasFeedback = feedbackCount > 0;
   const hasPatches = patchCount > 0;
@@ -368,7 +370,7 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
     <div className="rounded-lg border border-line-subtle bg-code p-2.5">
       <svg
         role="img"
-        aria-label="Neo4j Relate bağlı bağlam şeması"
+        aria-label={t('graph.svgChainAria')}
         viewBox="0 0 568 132"
         className="block h-auto w-full select-none"
       >
@@ -408,13 +410,13 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           </marker>
         </defs>
 
-        {/* Feedback -[:REVIEWED]-> Patch */}
         <path
           d="M 112 33 L 165 33"
           fill="none"
           stroke={hasFeedback ? '#E5A00D' : '#2C2C32'}
           strokeWidth={hasFeedback ? 1.75 : 1.25}
           markerEnd={hasFeedback ? 'url(#pg-chain-amber)' : 'url(#pg-chain-muted)'}
+          className="pg-svg-edge"
         />
         <text
           x={139}
@@ -427,13 +429,13 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           :REVIEWED
         </text>
 
-        {/* Patch -[:MODIFIES]-> Model */}
         <path
           d="M 264 33 C 292 33, 296 56, 325 56"
           fill="none"
           stroke={hasPatches ? '#10B981' : '#2C2C32'}
           strokeWidth={hasPatches ? 1.75 : 1.25}
           markerEnd={hasPatches ? 'url(#pg-chain-emerald)' : 'url(#pg-chain-muted)'}
+          className="pg-svg-edge"
         />
         <text
           x={295}
@@ -446,13 +448,13 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           :MODIFIES
         </text>
 
-        {/* Policy -[:GOVERNS]-> Model */}
         <path
           d="M 264 99 C 292 99, 296 76, 325 76"
           fill="none"
           stroke={hasPolicies ? '#E5A00D' : '#2C2C32'}
           strokeWidth={hasPolicies ? 1.75 : 1.25}
           markerEnd={hasPolicies ? 'url(#pg-chain-amber)' : 'url(#pg-chain-muted)'}
+          className="pg-svg-edge"
         />
         <text
           x={295}
@@ -465,13 +467,13 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           :GOVERNS
         </text>
 
-        {/* Model -[:FEEDS]-> Downstream */}
         <path
           d="M 436 66 L 477 66"
           fill="none"
           stroke={hasDownstream ? '#E5A00D' : '#2C2C32'}
           strokeWidth={hasDownstream ? 1.75 : 1.25}
           markerEnd={hasDownstream ? 'url(#pg-chain-amber)' : 'url(#pg-chain-muted)'}
+          className="pg-svg-edge"
         />
         <text
           x={457}
@@ -484,7 +486,6 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           :FEEDS
         </text>
 
-        {/* Feedback node */}
         <rect
           x={8}
           y={12}
@@ -494,6 +495,7 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           fill={hasFeedback ? '#17171A' : '#111113'}
           stroke={hasFeedback ? '#E5A00D' : '#2C2C32'}
           strokeWidth={hasFeedback ? 1.5 : 1}
+          className="pg-svg-rect"
         />
         <text
           x={18}
@@ -512,10 +514,9 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           fontSize="10"
           fontFamily="JetBrains Mono, ui-monospace, monospace"
         >
-          {feedbackCount} kayıt
+          {t('graph.chainRecords', { count: feedbackCount })}
         </text>
 
-        {/* Patch node */}
         <rect
           x={168}
           y={12}
@@ -525,6 +526,7 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           fill={hasPatches ? '#17171A' : '#111113'}
           stroke={hasPatches ? '#10B981' : '#2C2C32'}
           strokeWidth={hasPatches ? 1.5 : 1}
+          className="pg-svg-rect"
         />
         <text
           x={178}
@@ -543,10 +545,9 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           fontSize="10"
           fontFamily="JetBrains Mono, ui-monospace, monospace"
         >
-          {patchCount} yama
+          {t('graph.chainPatches', { count: patchCount })}
         </text>
 
-        {/* Policy node */}
         <rect
           x={168}
           y={78}
@@ -556,6 +557,7 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           fill={hasPolicies ? '#17171A' : '#111113'}
           stroke={hasPolicies ? '#E5A00D' : '#2C2C32'}
           strokeWidth={hasPolicies ? 1.5 : 1}
+          className="pg-svg-rect"
         />
         <text
           x={178}
@@ -574,10 +576,9 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           fontSize="10"
           fontFamily="JetBrains Mono, ui-monospace, monospace"
         >
-          {policyCount} kural
+          {t('graph.chainRules', { count: policyCount })}
         </text>
 
-        {/* Active Model anchor node */}
         <rect
           x={328}
           y={42}
@@ -587,6 +588,7 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           fill="#17171A"
           stroke="#10B981"
           strokeWidth={1.75}
+          className="pg-svg-rect"
         />
         <text
           x={338}
@@ -608,7 +610,6 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           {truncate(context.model, 12)}
         </text>
 
-        {/* Downstream exposure node */}
         <rect
           x={480}
           y={42}
@@ -618,6 +619,7 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           fill={hasDownstream ? '#17171A' : '#111113'}
           stroke={hasDownstream ? '#E5A00D' : '#2C2C32'}
           strokeWidth={hasDownstream ? 1.5 : 1}
+          className="pg-svg-rect"
         />
         <text
           x={489}
@@ -627,7 +629,7 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           fontWeight="500"
           fontFamily="JetBrains Mono, ui-monospace, monospace"
         >
-          {downstreamCount} hedef
+          {t('graph.chainTargets', { count: downstreamCount })}
         </text>
         <text
           x={489}
@@ -636,7 +638,7 @@ export function RelateContextChain({ context }: RelateContextChainProps) {
           fontSize="10"
           fontFamily="JetBrains Mono, ui-monospace, monospace"
         >
-          {`$${exposureUsd.toLocaleString('en-US')}/sa`}
+          {`$${exposureUsd.toLocaleString('en-US')}${perHour}`}
         </text>
       </svg>
     </div>

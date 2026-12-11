@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import type { AutonomyMode, MetricsSummary } from '../types/pipeguard';
 
 interface TelemetryStripProps {
@@ -10,17 +11,18 @@ function formatUsd(value: number): string {
 }
 
 export function TelemetryStrip({ metrics, autonomyMode }: TelemetryStripProps) {
+  const { t } = useI18n();
   const isShadow = autonomyMode === 'SHADOW';
   const savings = isShadow ? metrics.simulated_saved_usd : metrics.saved_compute_usd;
 
   return (
     <section
-      aria-label="Özet telemetri"
+      aria-label={t('telemetry.aria')}
       className="flex h-[44px] shrink-0 items-center gap-6 overflow-x-auto border-b border-line-subtle bg-surface px-5"
     >
       <div className="flex items-baseline gap-2 whitespace-nowrap">
         <span className="text-[12px] text-ink-muted">
-          {isShadow ? 'Simüle tasarruf' : 'Tasarruf'}
+          {isShadow ? t('telemetry.simulatedSavings') : t('telemetry.savings')}
         </span>
         <span
           className={`font-mono text-[13px] font-medium tabular-nums ${
@@ -37,7 +39,7 @@ export function TelemetryStrip({ metrics, autonomyMode }: TelemetryStripProps) {
       <span className="h-4 w-px shrink-0 bg-line-subtle" aria-hidden="true" />
 
       <div className="flex items-baseline gap-2 whitespace-nowrap">
-        <span className="text-[12px] text-ink-muted">Önlenen ihlal</span>
+        <span className="text-[12px] text-ink-muted">{t('telemetry.breachesPrevented')}</span>
         <span className="font-mono text-[13px] font-medium tabular-nums text-ink-primary">
           {metrics.sla_breaches_prevented}
         </span>
@@ -46,13 +48,13 @@ export function TelemetryStrip({ metrics, autonomyMode }: TelemetryStripProps) {
       <span className="h-4 w-px shrink-0 bg-line-subtle" aria-hidden="true" />
 
       <div className="flex items-baseline gap-2 whitespace-nowrap">
-        <span className="text-[12px] text-ink-muted">Test edilmiş PR</span>
+        <span className="text-[12px] text-ink-muted">{t('telemetry.verifiedPrs')}</span>
         <span className="font-mono text-[13px] font-medium tabular-nums text-ink-primary">
           {metrics.verified_prs_opened}
         </span>
         {metrics.escalated_to_human_count > 0 && (
           <span className="font-mono text-[12px] tabular-nums text-ink-muted">
-            {metrics.escalated_to_human_count} insana devir
+            {t('telemetry.escalatedCount', { count: metrics.escalated_to_human_count })}
           </span>
         )}
       </div>
@@ -60,12 +62,12 @@ export function TelemetryStrip({ metrics, autonomyMode }: TelemetryStripProps) {
       <span className="h-4 w-px shrink-0 bg-line-subtle" aria-hidden="true" />
 
       <div className="flex items-baseline gap-2 whitespace-nowrap">
-        <span className="text-[12px] text-ink-muted">Karar hızı</span>
+        <span className="text-[12px] text-ink-muted">{t('telemetry.decisionLatency')}</span>
         <span className="font-mono text-[13px] font-medium tabular-nums text-ink-primary">
           {Math.round(metrics.avg_decision_latency_ms)} ms
         </span>
         <span className="font-mono text-[12px] tabular-nums text-ink-muted">
-          0 output tok
+          {t('telemetry.zeroOutputTok')}
         </span>
       </div>
     </section>

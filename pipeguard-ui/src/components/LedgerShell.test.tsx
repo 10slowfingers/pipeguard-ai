@@ -92,7 +92,7 @@ describe('TopBar and TelemetryStrip', () => {
       />,
     );
 
-    expect(screen.queryByText(/Gölge mod:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Shadow mode:/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Shadow' }));
     expect(onModeChange).toHaveBeenCalledWith('SHADOW');
 
@@ -104,16 +104,16 @@ describe('TopBar and TelemetryStrip', () => {
         onOpenPolicy={onOpenPolicy}
       />,
     );
-    expect(screen.getByText(/Gölge mod:/)).toBeInTheDocument();
+    expect(screen.getByText(/Shadow mode:/)).toBeInTheDocument();
   });
 
   it('displays simulated savings label in SHADOW mode and live savings otherwise', () => {
     const { rerender } = render(<TelemetryStrip metrics={metrics} autonomyMode="COPILOT" />);
-    expect(screen.getByText('Tasarruf')).toBeInTheDocument();
+    expect(screen.getByText('Savings')).toBeInTheDocument();
     expect(screen.getByText('$1,482.60')).toBeInTheDocument();
 
     rerender(<TelemetryStrip metrics={metrics} autonomyMode="SHADOW" />);
-    expect(screen.getByText('Simüle tasarruf')).toBeInTheDocument();
+    expect(screen.getByText('Simulated savings')).toBeInTheDocument();
     expect(screen.getByText('$312.40')).toBeInTheDocument();
   });
 });
@@ -157,9 +157,9 @@ describe('DecisionLedger', () => {
     );
 
     expect(screen.getByText('↳ critical')).toBeInTheDocument();
-    expect(screen.getByText('2 yeni karar')).toBeInTheDocument();
+    expect(screen.getByText('2 new decisions')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Onay (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pending (1)' }));
     expect(screen.getByText('fraud_features')).toBeInTheDocument();
     expect(screen.queryByText('marketing_weekly')).not.toBeInTheDocument();
 
@@ -173,23 +173,23 @@ describe('SideRail', () => {
     const onSelect = vi.fn();
     render(<SideRail activeTab="stream" onSelect={onSelect} />);
 
-    const expandBtn = screen.getByRole('button', { name: 'Yan menüyü genişlet' });
+    const expandBtn = screen.getByRole('button', { name: 'Expand sidebar' });
     expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText('Bağlı graf')).not.toBeInTheDocument();
+    expect(screen.queryByText('Connected graph')).not.toBeInTheDocument();
 
     fireEvent.click(expandBtn);
-    const collapseBtn = screen.getByRole('button', { name: 'Yan menüyü daralt' });
+    const collapseBtn = screen.getByRole('button', { name: 'Collapse sidebar' });
     expect(collapseBtn).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('Bağlı graf')).toBeInTheDocument();
+    expect(screen.getByText('Connected graph')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bağlı graf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connected graph' }));
     expect(onSelect).toHaveBeenCalledWith('graph');
 
     fireEvent.click(collapseBtn);
-    expect(screen.getByRole('button', { name: 'Yan menüyü genişlet' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute(
       'aria-expanded',
       'false',
     );
-    expect(screen.queryByText('Bağlı graf')).not.toBeInTheDocument();
+    expect(screen.queryByText('Connected graph')).not.toBeInTheDocument();
   });
 });

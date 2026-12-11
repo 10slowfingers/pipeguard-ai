@@ -51,20 +51,20 @@ describe('PolicyDrawer', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Doğal dil kuralı'), {
-      target: { value: 'Hafta sonları finans hariç büyütme' },
+    fireEvent.change(screen.getByLabelText('Natural-language rule'), {
+      target: { value: 'Do not scale up non-finance on weekends' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'YAML ve etkiyi önizle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview YAML & impact' }));
 
     await waitFor(() => {
-      expect(screen.getByText(/8 görev etkilenirdi/)).toBeInTheDocument();
+      expect(screen.getByText(/8 tasks would be affected/)).toBeInTheDocument();
       expect(screen.getByText(/\+\$214\.00/)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'YAML PR oluştur' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create YAML PR' }));
     await waitFor(() => expect(onCreate).toHaveBeenCalled());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Birleştir' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
     expect(onMerge).toHaveBeenCalledWith('pol-existing');
   });
 });
@@ -107,10 +107,10 @@ describe('IntegrationsView', () => {
     fireEvent.click(screen.getByRole('radio', { name: /local:muse-glimmer/i }));
     expect(onSwitchProvider).toHaveBeenCalledWith('local:muse-glimmer');
 
-    fireEvent.change(screen.getByLabelText('Güven eşiği'), { target: { value: '0.80' } });
+    fireEvent.change(screen.getByLabelText('Confidence threshold'), { target: { value: '0.80' } });
     await waitFor(() => expect(screen.getByText(/\+\$340\.50/)).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Eşiği kaydet' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save threshold' }));
     expect(onSaveThreshold).toHaveBeenCalledWith(0.8);
   });
 });
@@ -145,7 +145,7 @@ describe('ShadowAuditView', () => {
 
     expect(screen.getByText('$1,795.00')).toBeInTheDocument();
     expect(screen.getByText('PROVIDER_CHANGED')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /CSV dışa aktar/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Export CSV/i })).toHaveAttribute(
       'href',
       '/api/v1/metrics/export?format=csv',
     );

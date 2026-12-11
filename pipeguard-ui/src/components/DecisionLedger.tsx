@@ -9,6 +9,7 @@ import {
   Search,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useI18n } from '../i18n';
 import type { ActionType, CodeRepairPatch, EventDecisionRecord } from '../types/pipeguard';
 
 type FilterKind = 'all' | 'pending' | 'repair' | 'savings';
@@ -49,6 +50,7 @@ export function DecisionLedger({
   onScrollLockChange,
   onGoToIntegrations,
 }: DecisionLedgerProps) {
+  const { t } = useI18n();
   const [filter, setFilter] = useState<FilterKind>('all');
   const [query, setQuery] = useState('');
 
@@ -81,10 +83,16 @@ export function DecisionLedger({
   }, [records, filter, query]);
 
   const filterTabs: Array<{ id: FilterKind; label: string }> = [
-    { id: 'all', label: 'Tümü' },
-    { id: 'pending', label: pendingCount > 0 ? `Onay (${pendingCount})` : 'Onay' },
-    { id: 'repair', label: 'Onarım' },
-    { id: 'savings', label: 'Tasarruf' },
+    { id: 'all', label: t('ledger.filterAll') },
+    {
+      id: 'pending',
+      label:
+        pendingCount > 0
+          ? t('ledger.filterPendingCount', { count: pendingCount })
+          : t('ledger.filterPending'),
+    },
+    { id: 'repair', label: t('ledger.filterRepair') },
+    { id: 'savings', label: t('ledger.filterSavings') },
   ];
 
   return (
@@ -116,8 +124,8 @@ export function DecisionLedger({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ara"
-            aria-label="Model veya DAG ara"
+            placeholder={t('ledger.searchPlaceholder')}
+            aria-label={t('ledger.searchAria')}
             className="w-28 bg-transparent text-[12px] text-ink-primary placeholder:text-ink-muted focus:outline-none"
           />
         </label>
@@ -127,10 +135,10 @@ export function DecisionLedger({
         <button
           type="button"
           onClick={onFlushBuffer}
-          className="flex h-8 shrink-0 items-center justify-center gap-1.5 border-b border-line-subtle bg-elevated text-[12px] font-medium text-ink-primary transition-colors hover:bg-elevated/80"
+          className="pg-animate-bar flex h-8 shrink-0 items-center justify-center gap-1.5 border-b border-line-subtle bg-elevated text-[12px] font-medium text-ink-primary transition-colors hover:bg-elevated/80"
         >
           <ArrowUp className="h-3.5 w-3.5 text-ink-secondary" strokeWidth={1.5} />
-          <span>{bufferedCount} yeni karar</span>
+          <span>{t('ledger.newDecisions', { count: bufferedCount })}</span>
         </button>
       )}
 
@@ -138,12 +146,8 @@ export function DecisionLedger({
         <div className="flex flex-1 items-center justify-center p-6">
           <div className="w-full max-w-sm space-y-4 text-left">
             <div className="space-y-1">
-              <p className="text-[14px] font-medium text-ink-primary">
-                Henüz pipeline olayı alınmadı
-              </p>
-              <p className="text-[13px] text-ink-secondary">
-                Airflow eklentisini kurup ilk pre-flight kararını gönderin.
-              </p>
+              <p className="text-[14px] font-medium text-ink-primary">{t('ledger.emptyTitle')}</p>
+              <p className="text-[13px] text-ink-secondary">{t('ledger.emptyBody')}</p>
             </div>
             <div className="rounded-lg border border-line-subtle bg-code px-3 py-2.5 font-mono text-[12px] text-ink-primary">
               pip install pipeguard-airflow
@@ -153,7 +157,7 @@ export function DecisionLedger({
               onClick={onGoToIntegrations}
               className="text-[13px] font-medium text-ink-secondary transition-colors hover:text-ink-primary"
             >
-              Bağlantı ve kurulum rehberi
+              {t('ledger.setupGuide')}
             </button>
           </div>
         </div>
@@ -163,10 +167,10 @@ export function DecisionLedger({
           onScroll={(e) => onScrollLockChange(e.currentTarget.scrollTop > 48)}
         >
           <div className="grid h-8 grid-cols-[minmax(0,1fr)_120px_84px_92px] items-center gap-3 border-b border-line-subtle px-5 text-[12px] text-ink-muted">
-            <span>Model</span>
-            <span>Eylem</span>
-            <span className="text-right">Etki</span>
-            <span className="text-right">Durum</span>
+            <span>{t('ledger.colModel')}</span>
+            <span>{t('ledger.colAction')}</span>
+            <span className="text-right">{t('ledger.colImpact')}</span>
+            <span className="text-right">{t('ledger.colStatus')}</span>
           </div>
 
           {visible.map(({ event, decision }) => {
@@ -187,32 +191,32 @@ export function DecisionLedger({
               statusNode = (
                 <span className="inline-flex items-center justify-end gap-1.5 text-[12px] text-signal-dangerInk">
                   <span className="h-1.5 w-1.5 rounded-full bg-signal-danger" />
-                  Test kaldı
+                  {t('ledger.statusFailed')}
                 </span>
               );
             } else if (patch?.status === 'PR_READY') {
               statusNode = (
                 <span className="inline-flex items-center justify-end gap-1.5 text-[12px] text-signal-positiveInk">
                   <span className="h-1.5 w-1.5 rounded-full bg-signal-positive" />
-                  PR hazır
+                  {t('ledger.statusPrReady')}
                 </span>
               );
             } else if (patch?.status === 'PR_OPENED') {
               statusNode = (
                 <span className="inline-flex items-center justify-end gap-1.5 text-[12px] text-ink-secondary">
                   <span className="h-1.5 w-1.5 rounded-full bg-signal-positive" />
-                  PR açık
+                  {t('ledger.statusPrOpened')}
                 </span>
               );
             } else if (decision.execution_status === 'PENDING_APPROVAL') {
               statusNode = (
                 <span className="inline-flex items-center justify-end gap-1.5 text-[12px] text-signal-attentionInk">
                   <span className="h-1.5 w-1.5 rounded-full bg-signal-attention" />
-                  Onay
+                  {t('ledger.statusPending')}
                 </span>
               );
             } else if (decision.execution_status === 'SIMULATED') {
-              statusNode = <span className="text-[12px] text-ink-muted">Simüle</span>;
+              statusNode = <span className="text-[12px] text-ink-muted">{t('ledger.statusSimulated')}</span>;
             }
 
             return (
