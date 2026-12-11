@@ -225,3 +225,44 @@ models:
       - name: total_sales_usd
         data_tests:
           - not_null
+
+  # --- US Retail Superstore CSV (9,994 real rows) ---
+  # Untagged staging: inherits critical ($7,000/hr, finance) and $9,400/hr multi-mart blast radius
+  - name: stg_superstore_orders
+    description: "Cleaned US Retail Superstore orders loaded directly from CSV (9,994 public rows)."
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+
+  - name: fct_regional_revenue
+    description: "Region x category retail revenue and margin mart for CFO dashboard."
+    meta:
+      pipeguard:
+        tier: critical
+        sla: "06:00"
+        breach_cost_per_hour: 7000
+        domain: finance
+    columns:
+      - name: region
+        data_tests:
+          - not_null
+      - name: total_sales_usd
+        data_tests:
+          - not_null
+
+  - name: fct_discount_margin
+    description: "Segment x category discount and margin impact mart."
+    meta:
+      pipeguard:
+        tier: high
+        sla: "07:30"
+        breach_cost_per_hour: 2400
+        domain: finance
+    columns:
+      - name: segment
+        data_tests:
+          - not_null
+      - name: total_profit_usd
+        data_tests:
+          - not_null
