@@ -195,7 +195,7 @@ describe('App Control Tower integration', () => {
     );
   });
 
-  it('keeps default providers intact if /api/v1/providers returns a partial payload', async () => {
+  it('renders Integrations & models safely without hardcoded models on partial /api/v1/providers payload', async () => {
     vi.stubGlobal('fetch', mockApiFetch({ '/api/v1/providers': { unexpected: true } }));
 
     render(
@@ -206,6 +206,7 @@ describe('App Control Tower integration', () => {
     await waitFor(() => expect(screen.getByText('$42.50')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: 'Integrations & models' }));
-    expect(screen.getByText('local:muse-glimmer')).toBeInTheDocument();
+    expect(screen.getByText('Repair model (RepairProvider)')).toBeInTheDocument();
+    expect(screen.queryByText(/muse-/i)).not.toBeInTheDocument();
   });
 });
