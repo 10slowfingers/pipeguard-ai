@@ -63,7 +63,7 @@ class GeminiDecisionProvider:
     def __init__(
         self,
         api_key: str = "",
-        model: str = "gemini-decision-1",
+        model: str = "",
         timeout_sec: float = 0.35,
         client: Any | None = None,
     ) -> None:

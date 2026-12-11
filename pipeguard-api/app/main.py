@@ -39,24 +39,28 @@ def _is_configured_key(value: str) -> bool:
 
 
 def _default_repair_registry() -> RepairProviderRegistry:
+    cloud_model = settings.repair_model.strip()
+    local_model = settings.local_repair_model.strip()
     cloud: RepairProvider
-    if _is_configured_key(settings.openrouter_api_key):
+    if _is_configured_key(settings.openrouter_api_key) and cloud_model:
         cloud = OpenAICompatibleRepairProvider(
-            provider_id=f"openrouter:{settings.repair_model}",
-            model_name=settings.repair_model,
+            provider_id=f"openrouter:{cloud_model}",
+            model_name=cloud_model,
             local_only_code=False,
             base_url=settings.openrouter_base_url,
             api_key=settings.openrouter_api_key,
         )
     else:
+        fallback_label = cloud_model or "unconfigured"
         cloud = DeterministicFallbackRepairProvider(
-            provider_id=f"openrouter:{settings.repair_model}",
-            model_name=f"{settings.repair_model} (offline-fallback)",
+            provider_id=f"openrouter:{fallback_label}",
+            model_name=f"{fallback_label} (offline-fallback)",
             local_only_code=False,
         )
+    local_label = local_model or "unconfigured"
     local = OpenAICompatibleRepairProvider(
-        provider_id=f"local:{settings.local_repair_model}",
-        model_name=settings.local_repair_model,
+        provider_id=f"local:{local_label}",
+        model_name=local_label,
         local_only_code=True,
         base_url=settings.local_repair_base_url,
         api_key=settings.local_repair_api_key,
@@ -133,13 +137,14 @@ def create_app(
     if application.state.lineage_resolver is not None:
         relate_store.sync_lineage(application.state.lineage_resolver)
     relate_store.sync_policies(application.state.policy_engine._policies)
+    decision_model = settings.decision_model.strip()
     application.state.decision_provider = decision_provider or (
         GeminiDecisionProvider(
             api_key=settings.gemini_api_key,
-            model=settings.decision_model,
+            model=decision_model,
             timeout_sec=settings.decision_timeout_sec,
         )
-        if _is_configured_key(settings.gemini_api_key)
+        if _is_configured_key(settings.gemini_api_key) and decision_model
         else HeuristicDecisionProvider()
     )
     application.state.repair_registry = repair_registry or _default_repair_registry()
