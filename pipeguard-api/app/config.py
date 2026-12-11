@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     decision_model: str = "gemini-decision-1"
-    repair_model: str = "meta/muse-spark-open"
+    repair_model: str = "meta/muse-ember-1.1:free"
     local_repair_base_url: str = "http://host.docker.internal:11434/v1"
     local_repair_model: str = "muse-glimmer"
     local_repair_api_key: str = "local-no-key"
