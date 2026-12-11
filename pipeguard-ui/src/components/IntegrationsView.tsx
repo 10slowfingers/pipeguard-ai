@@ -1,6 +1,6 @@
-import { Lock } from 'lucide-react';
+import { Check, Copy, Lock } from 'lucide-react';
 import { useState } from 'react';
-import { useI18n } from '../i18n';
+import { type MessageKey, useI18n } from '../i18n';
 import type {
   CalibrationSimulation,
   IntegrationItem,
@@ -16,6 +16,54 @@ interface IntegrationsViewProps {
   onSaveThreshold: (threshold: number) => void;
 }
 
+const SETUP_STEPS: Array<{
+  id: string;
+  titleKey: MessageKey;
+  descKey: MessageKey;
+  code: string;
+}> = [
+  {
+    id: 'install',
+    titleKey: 'integrations.step1Title',
+    descKey: 'integrations.step1Desc',
+    code: 'uv pip install -e ./integrations\n# or: pip install -e ./integrations',
+  },
+  {
+    id: 'env',
+    titleKey: 'integrations.step2Title',
+    descKey: 'integrations.step2Desc',
+    code: 'export PIPEGUARD_API_URL=http://localhost:8000\nexport PIPEGUARD_INGEST_KEY=<your_pipeguard_ingest_key>',
+  },
+  {
+    id: 'dag',
+    titleKey: 'integrations.step3Title',
+    descKey: 'integrations.step3Desc',
+    code: [
+      'from pipeguard_airflow import make_on_failure_callback, make_pre_execute_hook',
+      '',
+      'default_args = {',
+      '    "pre_execute": make_pre_execute_hook(),          # < 450 ms fail-open, metadata only',
+      '    "on_failure_callback": make_on_failure_callback(), # Relate memory + dbt build sandbox',
+      '}',
+    ].join('\n'),
+  },
+  {
+    id: 'dbt',
+    titleKey: 'integrations.step4Title',
+    descKey: 'integrations.step4Desc',
+    code: [
+      'models:',
+      '  - name: fct_regional_revenue',
+      '    meta:',
+      '      pipeguard:',
+      '        tier: critical',
+      '        sla: "06:00"',
+      '        breach_cost_per_hour: 7000',
+      '        domain: finance',
+    ].join('\n'),
+  },
+];
+
 export function IntegrationsView({
   providers,
   integrations,
@@ -27,6 +75,7 @@ export function IntegrationsView({
   const { t } = useI18n();
   const [draftThreshold, setDraftThreshold] = useState(confidenceThreshold);
   const [simulation, setSimulation] = useState<CalibrationSimulation | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const handleThresholdChange = async (value: number) => {
     setDraftThreshold(value);
@@ -36,6 +85,14 @@ export function IntegrationsView({
     } catch {
       // Ignore transient preview error
     }
+  };
+
+  const handleCopy = (id: string, text: string) => {
+    void navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedId(id);
+    window.setTimeout(() => {
+      setCopiedId((curr) => (curr === id ? null : curr));
+    }, 1600);
   };
 
   return (
@@ -160,10 +217,57 @@ export function IntegrationsView({
               </div>
             ))}
           </div>
+        </section>
 
-          <pre className="overflow-x-auto rounded-lg border border-line-subtle bg-code p-3 font-mono text-[12px] text-ink-secondary">
-            {`pip install pipeguard-airflow\n# POST /api/v1/webhooks/airflow  (Header: X-PipeGuard-Key)`}
-          </pre>
+        <section className="space-y-4 rounded-xl border border-line-subtle bg-surface p-5">
+          <div className="space-y-1 border-b border-line-subtle pb-3">
+            <h2 className="text-[13px] font-medium text-ink-primary">
+              {t('integrations.setupGuideTitle')}
+            </h2>
+            <p className="text-[12px] text-ink-secondary">{t('integrations.setupGuideSubtitle')}</p>
+          </div>
+
+          <div className="space-y-4">
+            {SETUP_STEPS.map((step) => {
+              const isCopied = copiedId === step.id;
+              return (
+                <div key={step.id} className="space-y-2">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <h3 className="text-[13px] font-medium text-ink-primary">
+                        {t(step.titleKey)}
+                      </h3>
+                      <p className="text-[12px] text-ink-secondary">{t(step.descKey)}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(step.id, step.code)}
+                      className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-line-default bg-code px-2.5 text-[11px] text-ink-secondary transition-colors hover:border-line-focus hover:text-ink-primary"
+                    >
+                      {isCopied ? (
+                        <Check className="h-3.5 w-3.5 text-signal-positiveInk" strokeWidth={1.5} />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      )}
+                      <span>{isCopied ? t('integrations.copied') : t('integrations.copy')}</span>
+                    </button>
+                  </div>
+                  <pre className="overflow-x-auto rounded-lg border border-line-subtle bg-code p-3 font-mono text-[12px] leading-[19px] text-ink-primary">
+                    {step.code}
+                  </pre>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="rounded-lg border border-signal-positive/30 bg-signal-positive/10 px-3.5 py-3">
+            <p className="text-[12px] font-medium text-signal-positiveInk">
+              {t('integrations.localTryTitle')}
+            </p>
+            <p className="mt-0.5 text-[12px] text-ink-secondary">
+              {t('integrations.localTryDesc')}
+            </p>
+          </div>
         </section>
       </div>
     </div>

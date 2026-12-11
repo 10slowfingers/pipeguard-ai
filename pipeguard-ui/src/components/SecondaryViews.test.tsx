@@ -112,6 +112,11 @@ describe('IntegrationsView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save threshold' }));
     expect(onSaveThreshold).toHaveBeenCalledWith(0.8);
+
+    expect(screen.getByText('Airflow & dbt setup guide')).toBeInTheDocument();
+    expect(screen.getByText('1. Install the Airflow hook package')).toBeInTheDocument();
+    expect(screen.getByText('3. Attach fail-open hooks to your DAG')).toBeInTheDocument();
+    expect(screen.getByText(/make_pre_execute_hook/)).toBeInTheDocument();
   });
 });
 
