@@ -308,6 +308,19 @@ def test_provider_switch_policy_yaml_pr_merge_calibration_metrics_and_ws_stream(
     assert shadow.status_code == 200
     assert "total_decisions_evaluated" in shadow.json()
 
+    # 4. Locale defaults to en and switches cleanly to tr
+    loc_get = client.get("/api/v1/locale", headers=ADMIN_HEADERS)
+    assert loc_get.status_code == 200
+    assert loc_get.json()["locale"] == "en"
+
+    loc_put = client.put("/api/v1/locale", json={"locale": "tr"}, headers=ADMIN_HEADERS)
+    assert loc_put.status_code == 200
+    assert loc_put.json()["locale"] == "tr"
+    assert client.get("/api/v1/locale", headers=ADMIN_HEADERS).json()["locale"] == "tr"
+
+    loc_bad = client.put("/api/v1/locale", json={"locale": "fr"}, headers=ADMIN_HEADERS)
+    assert loc_bad.status_code == 422
+
     csv_res = client.get("/api/v1/metrics/export?format=csv", headers=ADMIN_HEADERS)
     assert csv_res.status_code == 200
     assert "decision_id" in csv_res.text

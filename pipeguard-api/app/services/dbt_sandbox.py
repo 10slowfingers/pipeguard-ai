@@ -183,6 +183,7 @@ class DbtSandboxVerifier:
         language: str,
         patched_code: str,
         dbt_model: str | None = None,
+        locale: str = "en",
     ) -> SandboxOutcome:
         safe_id = re.sub(r"[^a-zA-Z0-9_-]", "_", patch_id)
         work_dir = self._sandbox_root / safe_id
@@ -274,8 +275,11 @@ class DbtSandboxVerifier:
                 if passed and baseline_cols and output_cols:
                     dropped_cols = [c for c in baseline_cols if c not in output_cols]
                     if dropped_cols:
+                        cols_text = ", ".join(dropped_cols)
                         warnings.append(
-                            f"Çıktı kolonu eksildi ({', '.join(dropped_cols)}) — downstream etkiyi doğrulayın"
+                            f"Çıktı kolonu eksildi ({cols_text}) — downstream etkiyi doğrulayın"
+                            if locale == "tr"
+                            else f"Output column(s) dropped ({cols_text}) — verify downstream impact"
                         )
                 error_msg = "; ".join(failures) if failures else (stderr.strip() if rc != 0 else None)
                 summary = (

@@ -68,6 +68,7 @@ async def _run_repair_pipeline(state: Any, event: PipelineEvent, decision: Decis
         "error_context": event.error_context.model_dump(mode="json"),
         "downstream_consumers": event.sla.downstream_consumers,
         "graph_memory": graph_memory,
+        "locale": getattr(state, "locale", "en"),
     }
     raw_patch = await provider.generate_patch(repair_ctx)
     patch_id = str(uuid4())
@@ -87,6 +88,7 @@ async def _run_repair_pipeline(state: Any, event: PipelineEvent, decision: Decis
         language=event.error_context.language,
         patched_code=raw_patch.patched_code,
         dbt_model=event.dbt_model,
+        locale=getattr(state, "locale", "en"),
     )
 
     pr_branch: str | None = build_branch_name(event.dbt_model, event.error_context.file_path, patch_id)

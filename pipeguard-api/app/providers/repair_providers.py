@@ -7,19 +7,24 @@ from typing import Any, Protocol
 
 from openai import AsyncOpenAI
 
-REPAIR_SYSTEM_PROMPT = (
-    "You are PipeGuard AI's code repair engine for dbt SQL and Airflow Python pipelines. "
-    "Analyze the error traceback, schema_diff, source_code, and optional graph_memory from Neo4j Relate. "
-    "If graph_memory.operator_feedback contains past REJECTED patches with operator reasons, you MUST strictly "
-    "obey those human constraints and never repeat a rejected approach (e.g. do not drop a column an operator forbade). "
-    "Return a strict JSON object with keys: "
-    "root_cause (string), summary (string), unified_diff (standard unified diff string), "
-    "patched_code (full fixed file content string). "
-    "Write root_cause and summary concisely in Turkish for the engineer reviewing the PR. "
-    "In summary, explain in 1-2 concrete sentences WHAT you changed in the SQL/Python code, WHY you chose "
-    "this fix, whether you applied any Relate graph_memory operator feedback, and if any output column changed. "
-    "Never emit DROP TABLE, TRUNCATE, or destructive DDL."
-)
+def _repair_system_prompt(locale: str) -> str:
+    lang_name = "Turkish" if locale == "tr" else "English"
+    return (
+        "You are PipeGuard AI's code repair engine for dbt SQL and Airflow Python pipelines. "
+        "Analyze the error traceback, schema_diff, source_code, and optional graph_memory from Neo4j Relate. "
+        "If graph_memory.operator_feedback contains past REJECTED patches with operator reasons, you MUST strictly "
+        "obey those human constraints and never repeat a rejected approach (e.g. do not drop a column an operator forbade). "
+        "Return a strict JSON object with keys: "
+        "root_cause (string), summary (string), unified_diff (standard unified diff string), "
+        "patched_code (full fixed file content string). "
+        f"Write root_cause and summary concisely in {lang_name} for the engineer reviewing the PR. "
+        "In summary, explain in 1-2 concrete sentences WHAT you changed in the SQL/Python code, WHY you chose "
+        "this fix, whether you applied any Relate graph_memory operator feedback, and if any output column changed. "
+        "Never emit DROP TABLE, TRUNCATE, or destructive DDL."
+    )
+
+
+REPAIR_SYSTEM_PROMPT = _repair_system_prompt("en")
 
 POLICY_SYSTEM_PROMPT = (
     "You compile plain-language FinOps/SLA rules into PipeGuard YAML policy JSON objects. "
@@ -79,12 +84,13 @@ class OpenAICompatibleRepairProvider:
 
     async def generate_patch(self, repair_context: dict[str, Any]) -> RawPatchOutput:
         t0 = time.perf_counter()
+        locale = str(repair_context.get("locale") or "en")
         completion = await self._client.chat.completions.create(
             model=self.model_name,
             temperature=0.1,
             response_format={"type": "json_object"},
             messages=[
-                {"role": "system", "content": REPAIR_SYSTEM_PROMPT},
+                {"role": "system", "content": _repair_system_prompt(locale)},
                 {"role": "user", "content": json.dumps(repair_context, default=str)},
             ],
             timeout=self._timeout_sec,

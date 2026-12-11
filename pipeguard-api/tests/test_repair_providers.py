@@ -111,3 +111,26 @@ def test_registry_switches_between_cloud_and_local_glimmer() -> None:
 
     with pytest.raises(ValueError, match="Unknown repair provider"):
         registry.switch("unknown:model")
+
+
+async def test_repair_provider_respects_locale_in_system_prompt() -> None:
+    expected = {
+        "root_cause": "Missing column.",
+        "summary": "Restored column.",
+        "unified_diff": "",
+        "patched_code": "SELECT 1",
+    }
+    client, completions = _stub_client(expected)
+    provider = OpenAICompatibleRepairProvider(
+        provider_id="openrouter:meta/muse-ember",
+        model_name="meta/muse-ember",
+        local_only_code=False,
+        client=client,
+    )
+
+    await provider.generate_patch({"file_path": "models/a.sql", "locale": "en"})
+    assert completions.last_kwargs is not None
+    assert "in English" in completions.last_kwargs["messages"][0]["content"]
+
+    await provider.generate_patch({"file_path": "models/a.sql", "locale": "tr"})
+    assert "in Turkish" in completions.last_kwargs["messages"][0]["content"]

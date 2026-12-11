@@ -139,6 +139,31 @@ class GraphAskInput(BaseModel):
     preset_id: str | None = None
 
 
+class LocaleUpdate(BaseModel):
+    locale: Literal["en", "tr"]
+
+
+@router.get("/api/v1/locale")
+async def get_locale(request: Request, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    _verify_admin(request, authorization)
+    return {"locale": getattr(request.app.state, "locale", "en")}
+
+
+@router.put("/api/v1/locale")
+async def update_locale(
+    body: LocaleUpdate,
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _verify_admin(request, authorization)
+    state = request.app.state
+    state.locale = body.locale
+    await state.db_store.save_system_state("locale", {"locale": body.locale})
+    payload = {"locale": body.locale}
+    await state.ws_manager.broadcast("locale.changed", payload)
+    return payload
+
+
 @router.get("/api/v1/autonomy")
 async def get_autonomy(request: Request, authorization: str | None = Header(default=None)) -> dict[str, Any]:
     _verify_admin(request, authorization)

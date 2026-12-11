@@ -119,6 +119,7 @@ def create_app(
 
     application.state.db_store = db_store
     application.state.relate_store = relate_store
+    application.state.locale = "en"
     application.state.autonomy_mode = (autonomy_mode or settings.initial_autonomy_mode).upper()
     application.state.autonomy_updated_at = datetime.now(timezone.utc).isoformat()
     application.state.confidence_threshold = (

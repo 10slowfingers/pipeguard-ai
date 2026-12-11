@@ -101,6 +101,8 @@ class PostgresStore:
                                 state.repair_registry.switch(rep)
                             except ValueError:
                                 pass
+                    elif row["key"] == "locale" and val.get("locale") in {"en", "tr"}:
+                        state.locale = val["locale"]
 
                 # 2. events + decisions + cost_metrics
                 ev_rows = (
