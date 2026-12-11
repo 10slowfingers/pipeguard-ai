@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DecisionLedger } from './DecisionLedger';
+import { SideRail } from './SideRail';
 import { TelemetryStrip } from './TelemetryStrip';
 import { TopBar } from './TopBar';
 import type { EventDecisionRecord, MetricsSummary } from '../types/pipeguard';
@@ -164,5 +165,31 @@ describe('DecisionLedger', () => {
 
     fireEvent.click(screen.getByText('fraud_features'));
     expect(onSelect).toHaveBeenCalledWith('dec-2');
+  });
+});
+
+describe('SideRail', () => {
+  it('toggles between collapsed icon rail and expanded labeled sidebar', () => {
+    const onSelect = vi.fn();
+    render(<SideRail activeTab="stream" onSelect={onSelect} />);
+
+    const expandBtn = screen.getByRole('button', { name: 'Yan menüyü genişlet' });
+    expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Bağlı graf')).not.toBeInTheDocument();
+
+    fireEvent.click(expandBtn);
+    const collapseBtn = screen.getByRole('button', { name: 'Yan menüyü daralt' });
+    expect(collapseBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Bağlı graf')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bağlı graf' }));
+    expect(onSelect).toHaveBeenCalledWith('graph');
+
+    fireEvent.click(collapseBtn);
+    expect(screen.getByRole('button', { name: 'Yan menüyü genişlet' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.queryByText('Bağlı graf')).not.toBeInTheDocument();
   });
 });
