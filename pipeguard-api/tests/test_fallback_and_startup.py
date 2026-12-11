@@ -165,3 +165,43 @@ def test_placeholder_api_keys_fall_back_to_offline_providers(monkeypatch: Any) -
     app = create_app(policy_yaml_path=POLICY_YAML_PATH, database_url="", ingest_key="k")
     assert isinstance(app.state.decision_provider, HeuristicDecisionProvider)
     assert isinstance(app.state.repair_registry.active, DeterministicFallbackRepairProvider)
+
+
+def test_settings_do_not_hardcode_model_names_and_load_from_env_file(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    from app.config import Settings
+
+    for var in ("DECISION_MODEL", "REPAIR_MODEL", "LOCAL_REPAIR_MODEL"):
+        monkeypatch.delenv(var, raising=False)
+
+    empty_cfg = Settings(_env_file=None)
+    assert empty_cfg.decision_model == ""
+    assert empty_cfg.repair_model == ""
+    assert empty_cfg.local_repair_model == ""
+
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "DECISION_MODEL=custom-decision-v1\n"
+        "REPAIR_MODEL=custom/repair-model:free\n"
+        "LOCAL_REPAIR_MODEL=custom-local-model\n",
+        encoding="utf-8",
+    )
+    loaded = Settings(_env_file=env_file)
+    assert loaded.decision_model == "custom-decision-v1"
+    assert loaded.repair_model == "custom/repair-model:free"
+    assert loaded.local_repair_model == "custom-local-model"
+
+
+def test_blank_model_names_fall_back_safely_without_crashing(monkeypatch: Any) -> None:
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "gemini_api_key", "real-key-123")
+    monkeypatch.setattr(settings, "openrouter_api_key", "real-key-456")
+    monkeypatch.setattr(settings, "decision_model", "")
+    monkeypatch.setattr(settings, "repair_model", "")
+    monkeypatch.setattr(settings, "local_repair_model", "")
+
+    app = create_app(policy_yaml_path=POLICY_YAML_PATH, database_url="", ingest_key="k")
+    assert isinstance(app.state.decision_provider, HeuristicDecisionProvider)
+    assert isinstance(app.state.repair_registry.active, DeterministicFallbackRepairProvider)

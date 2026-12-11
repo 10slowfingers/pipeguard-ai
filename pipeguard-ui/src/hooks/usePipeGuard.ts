@@ -51,23 +51,10 @@ const DEFAULT_METRICS: MetricsSummary = {
 };
 
 const DEFAULT_PROVIDERS: ProviderConfig = {
-  decision_provider: 'gemini-decision-1',
-  repair_provider: 'openrouter:meta/muse-spark-open',
+  decision_provider: '',
+  repair_provider: '',
   local_only_code: false,
-  available_repair_providers: [
-    {
-      id: 'openrouter:meta/muse-spark-open',
-      model: 'meta/muse-spark-open',
-      local_only_code: false,
-      active: true,
-    },
-    {
-      id: 'local:muse-glimmer',
-      model: 'muse-glimmer',
-      local_only_code: true,
-      active: false,
-    },
-  ],
+  available_repair_providers: [],
 };
 
 export function initialControlTowerState(): ControlTowerState {

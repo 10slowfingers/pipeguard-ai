@@ -273,7 +273,7 @@ async def get_providers(request: Request, authorization: str | None = Header(def
     state = request.app.state
     registry = state.repair_registry
     return {
-        "decision_provider": getattr(state.decision_provider, "provider_name", "gemini-decision-1"),
+        "decision_provider": getattr(state.decision_provider, "provider_name", ""),
         "repair_provider": registry.active.provider_id if registry else None,
         "local_only_code": registry.active.local_only_code if registry else False,
         "available_repair_providers": registry.list_metadata() if registry else [],
@@ -300,7 +300,7 @@ async def update_providers(
     await state.db_store.save_system_state(
         "providers",
         {
-            "decision_provider": getattr(state.decision_provider, "provider_name", "gemini-decision-1"),
+            "decision_provider": getattr(state.decision_provider, "provider_name", ""),
             "repair_provider": active.provider_id,
         },
     )
@@ -308,7 +308,7 @@ async def update_providers(
 
     await state.ws_manager.broadcast("provider.changed", after)
     return {
-        "decision_provider": getattr(state.decision_provider, "provider_name", "gemini-decision-1"),
+        "decision_provider": getattr(state.decision_provider, "provider_name", ""),
         "repair_provider": active.provider_id,
         "local_only_code": active.local_only_code,
         "available_repair_providers": registry.list_metadata(),
