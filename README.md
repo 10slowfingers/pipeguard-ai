@@ -19,18 +19,18 @@ Stateless AI repair agents repeat the exact same mistakes after an operator reje
 ```
 
 - **Sub-Millisecond Multi-Hop Blast Radius (`pre_execute`):** Traverses `(:Model)-[:FEEDS*1..6]->(:Model)` in `~0.6 ms` to compute total downstream `$/hr` SLA risk, active governing policies, and recent failure/rejection counts before compute starts.
-- **Closed-Loop Episodic Repair Memory (`on_failure`):** When an operator rejects a patch with a constraint (e.g., *"Do not drop `avg_margin_pct`, the CFO dashboard depends on it"*), PipeGuard writes a `(:Feedback {verdict: "REJECTED", reason})-[:REVIEWED]->(:Patch)-[:MODIFIES]->(:Model)` subgraph into Relate. On the next failure of that model or its neighbors, a single Cypher query retrieves those constraints and injects them into `RepairProvider` — and surfaces the exact recalled lesson inside the UI (**Relate hafızasından bağlandı**).
-- **Interactive Connected Context Graph UI & Cypher Explorer:** Inspect model layers, blast radius, operator memory, and run read-only Cypher or preset graph questions via the **Bağlı graf** tab (`GET /api/v1/graph/overview`, `GET /api/v1/graph/context/{model}`, `POST /api/v1/graph/ask`).
+- **Closed-Loop Episodic Repair Memory (`on_failure`):** When an operator rejects a patch with a constraint (e.g., *"Do not drop `avg_margin_pct`, the CFO margin dashboard depends on it"*), PipeGuard writes a `(:Feedback {verdict: "REJECTED", reason})-[:REVIEWED]->(:Patch)-[:MODIFIES]->(:Model)` subgraph into Relate. On the next failure of that model or its neighbors, a single Cypher query retrieves those constraints and injects them into `RepairProvider` — and surfaces the exact recalled lesson inside the UI (**Recalled from Relate memory**).
+- **Interactive Connected Context Graph UI & Cypher Explorer:** Inspect the layered SVG lineage topology, multi-hop blast radius, live episodic context chain, and run read-only Cypher or preset graph questions via the **Connected graph** tab (`GET /api/v1/graph/overview`, `GET /api/v1/graph/context/{model}`, `POST /api/v1/graph/ask`). Supports instant **EN / TR** switching with synced AI rationale output (`PUT /api/v1/locale`).
 
 ### 90-Second Episodic Memory Walkthrough
 
-1. Start the stack (`docker compose --profile airflow up --build`) and open the Control Tower UI at `http://localhost:3000`.
-2. Trigger a schema-drift failure on a dbt model (e.g. `diamonds_pricing_pipeline` in Airflow at `http://localhost:8080`, or `POST /api/v1/events`).
-3. Inspect the verified patch in the right panel, click **Reddet**, enter a domain constraint (*"avg_margin_pct kolonunu silme, CFO dashboard bekliyor"*), and click **Kaydet ve reddet** — writing `(:Feedback)-[:REVIEWED]->(:Patch)` to `./relate_store/`.
-4. Open the **Bağlı graf** tab to see the persisted node/relationship counts, multi-hop blast radius, and run the **Reddedilen onarım dersleri** Cypher query (`< 1 ms`).
-5. Trigger the failure a second time: PipeGuard recalls the exact constraint from Relate (`Relate hafızasından bağlandı`), injects it into the repair model, and produces a schema-safe patch that preserves the column and passes `dbt build`.
+1. Start the full live stack (`docker compose --profile airflow up --build`) and open the Control Tower UI at `http://localhost:3000` (defaults to English; switchable to Turkish via `EN | TR` in the top bar).
+2. Open **Connected graph** and click `stg_superstore_orders` to inspect its multi-hop `:FEEDS` blast radius (`2 downstream · $9,400/hr` across `fct_regional_revenue` and `fct_discount_margin`, `< 1 ms` Cypher).
+3. Open Apache Airflow at `http://localhost:8080` (`admin` / `admin`) and trigger **`superstore_revenue_pipeline`** (9,994 real US Retail Superstore rows).
+4. In PipeGuard **Stream**, inspect the `fct_regional_revenue` repair patch, click **Reject**, enter *"Do not drop `avg_margin_pct`. Compute `ROUND(AVG(profit_usd / NULLIF(sales_usd, 0)) * 100, 2) AS avg_margin_pct` because the CFO margin dashboard depends on it."*, and click **Save & reject** — writing `(:Feedback)-[:REVIEWED]->(:Patch)` to `./relate_store/pipeguard/`.
+5. Check **Connected graph** → **Rejected repair lessons** to query the stored constraint via Cypher (`< 1 ms`), then trigger **`superstore_revenue_pipeline`** a second time: PipeGuard recalls the lesson (**Recalled from Relate memory**), preserves `avg_margin_pct`, and passes `dbt build` with zero dropped-column warnings.
 
-> **Relate by Neo4j Hackathon Disclosure:** PipeGuard AI v3.0 builds on top of our existing open-source PipeGuard AI control plane (Airflow hooks, cost formula, YAML policy engine, `dbt-duckdb` sandbox, Control Tower UI). All **Neo4j Relate** embedded graph storage (`RelateGraphStore`), Cypher blast-radius queries, closed-loop episodic operator-feedback memory, `/api/v1/graph/*` endpoints, and the **Bağlı graf** / memory-recall UI were designed and implemented specifically for the Relate by Neo4j Hackathon.
+> **Relate by Neo4j Hackathon Disclosure:** PipeGuard AI v3.0 builds on top of our existing open-source PipeGuard AI control plane (Airflow hooks, cost formula, YAML policy engine, `dbt-duckdb` sandbox, Control Tower UI). All **Neo4j Relate** embedded graph storage (`RelateGraphStore`), Cypher blast-radius queries, closed-loop episodic operator-feedback memory, `/api/v1/graph/*` endpoints, layered SVG graph / memory-recall UI, and `EN/TR` localization were designed and implemented specifically for the Relate by Neo4j Hackathon.
 
 ## Core Guarantees
 
@@ -55,37 +55,79 @@ PipeGuard AI uses a strict **two-layer pluggable AI architecture** that separate
 
 **Deterministic Authority Rule:** AI models only estimate probabilities and propose patches/rules. Final execution decisions are always governed by deterministic code: the single expected-cost equation (`cost_formula.py`), Git-native `policies/pipeguard_policy.yaml` (SSOT), the mandatory `0.85` confidence wall (`policy_gate.py`), and real `dbt build` + DuckDB row-diff verification (`dbt_sandbox.py`). PipeGuard never auto-merges into production.
 
-## Quickstart (Linux & Windows 11)
+## Setup Guide (Linux & Windows 11)
+
+### Prerequisites
+- **Docker** + **Docker Compose v2** (required to run the full stack with zero host dependencies)
+- Optional (only for local development & tests outside Docker): **`uv`** (Python 3.12), **`pnpm`** (Node 22), **`bru`** (Bruno CLI)
+
+### Step 1 — Clone & Configure `.env`
 
 ```bash
+git clone https://github.com/10slowfingers/pipeguard-ai.git
+cd pipeguard-ai
 cp .env.example .env
-# Edit .env to set PIPEGUARD_INGEST_KEY, PIPEGUARD_ADMIN_TOKEN,
-# and optionally GEMINI_API_KEY / OPENROUTER_API_KEY / LOCAL_REPAIR_BASE_URL.
+```
 
-# Production control plane (PostgreSQL 16 + API + Control Tower UI)
-docker compose up --build
+Edit `.env` (works out of the box even with **no external API keys** via offline fallback):
 
-# Or with the optional 6-scene demo traffic generator
-docker compose --profile demo up --build
+| Variable | Required? | Purpose |
+| :--- | :--- | :--- |
+| `PIPEGUARD_INGEST_KEY` | Yes | Shared secret used by Airflow hooks (`X-PipeGuard-Key`) to post events |
+| `PIPEGUARD_ADMIN_TOKEN` | Yes | Admin bearer token injected server-side by the UI Nginx proxy (never sent to browser JS) |
+| `GEMINI_API_KEY` | Optional | Enables live Google `gemini-decision-1` Layer 1 risk scoring (leave blank for deterministic offline heuristic) |
+| `OPENROUTER_API_KEY` | Optional | Enables cloud `RepairProvider` (`REPAIR_MODEL`, e.g. `meta/muse-ember-1.1:free` or `meta/muse-spark-open`) |
+| `LOCAL_REPAIR_BASE_URL` | Optional | OpenAI-compatible local endpoint (Ollama / vLLM / LM Studio) for private **Muse Glimmer (Apache 2.0)** |
+| `GITHUB_TOKEN` / `GITHUB_REPO` | Optional | Opens real GitHub PRs on verified repairs (leave blank for local downloadable `.patch` artifacts) |
+
+### Step 2 — Start PipeGuard (Choose a Profile)
+
+```bash
+# Recommended for evaluation & demo: PostgreSQL 16 + API (embedded Relate) + UI + Live Apache Airflow 2.10
+docker compose --profile airflow up -d --build
+
+# Or production control plane only (connect your own external Airflow)
+docker compose up -d --build
+
+# Or control plane + automated 6-scene traffic simulator
+docker compose --profile demo up -d --build
+```
+
+### Step 3 — Verify Services & Persistent Neo4j Relate Store
+
+```bash
+curl -s http://localhost:8000/health
+# Expected: {"status":"ok","db":"connected","relate":"connected", ...}
 ```
 
 - **Control Tower UI:** `http://localhost:3000`
+- **Apache Airflow UI (`--profile airflow`):** `http://localhost:8080` (login: `admin` / `admin`)
 - **API & Health:** `http://localhost:8000/health`
+- **Embedded Neo4j Relate Store:** persisted locally at `./relate_store/pipeguard/` (`nodes/`, `relationships/`, `wal/`, `manifest.json`)
 
-## Airflow Integration
+## Connecting an External Airflow & dbt Project
 
-Install `integrations/` (`pipeguard-airflow`) in your Airflow environment and attach both hooks to `default_args`:
+1. **Install the hook package** in your Airflow worker environment:
+   ```bash
+   uv pip install -e ./integrations   # or: pip install -e ./integrations
+   ```
+2. **Export worker environment variables** (ingest-scoped key only):
+   ```bash
+   export PIPEGUARD_API_URL=http://localhost:8000
+   export PIPEGUARD_INGEST_KEY=<your_ingest_key>
+   ```
+3. **Attach both hooks** to `default_args` in your DAGs:
+   ```python
+   from pipeguard_airflow import make_on_failure_callback, make_pre_execute_hook
 
-```python
-from pipeguard_airflow import make_on_failure_callback, make_pre_execute_hook
+   default_args = {
+       "pre_execute": make_pre_execute_hook(),          # Fail-open < 450 ms, metadata only
+       "on_failure_callback": make_on_failure_callback(), # Relate memory + isolated dbt build sandbox
+   }
+   ```
+4. **Annotate critical dbt models** in `models/schema.yml` (`meta.pipeguard`); untagged upstream staging models automatically inherit criticality and `$/hr` exposure from `manifest.json` + Neo4j Relate.
 
-default_args = {
-    "pre_execute": make_pre_execute_hook(),        # Fail-open < 450 ms, metadata only
-    "on_failure_callback": make_on_failure_callback(),
-}
-```
-
-Set `PIPEGUARD_API_URL` and `PIPEGUARD_INGEST_KEY` in Airflow worker environment variables.
+> Tip: The same copy-pasteable 4-step guide is also built directly into the Control Tower UI under **Integrations & models**.
 
 ## Repository Layout
 
